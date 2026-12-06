@@ -1,0 +1,16 @@
+@media (max-width: 767px) {
+  [data-workspace-role='teacher'] .people-profile-layout .profile-picture-row > button {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  [data-workspace-role='teacher'] .people-profile-layout [data-slot="button"] {
+    min-height: 44px;
+  }
+
+  [data-workspace-role='teacher'] .people-profile-layout [data-slot='card-footer'] > button {
+    flex: 1 1 100%;
+    height: auto;
+    white-space: normal;
+  }
+}

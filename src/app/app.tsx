@@ -37,6 +37,7 @@ import { breadcrumbParents, destinations, studentReviewRedirect } from './destin
 import { duplicateTestId } from '../features/tests/test-link'
 import { Button } from '../components/ui/button'
 import './shell.css'
+import '../styles/mobile-pills.css'
 
 function WorkspacePageError() {
   return <PageState title="Couldn’t open this page" description="Check your connection and reload."
@@ -253,7 +254,7 @@ function Workspace({ client, userId, email }: { client: Backend; userId: string;
             )}
           </header>
           <WorkspaceTitleContext.Provider value={pageTitle}>
-          <div className="console-body">
+          <div className="console-body" data-workspace-role={teacher ? 'teacher' : 'student'}>
             <div className="content" id="main-content" tabIndex={-1}>
               {disconnected && <>
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b pb-3 text-sm">

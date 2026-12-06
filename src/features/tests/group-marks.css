@@ -86,7 +86,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 40rem) {
   .shared-question-toggle { min-height: 44px; }
 }
 @media (max-width: 30rem) {
@@ -125,7 +125,7 @@
 @media (min-width: 32rem) {
   .shared-identity { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
 }
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 40rem) {
   .shared-dialog :is(input, [data-slot="select-trigger"]) { min-height: 44px; font-size: 1rem; }
 }
 .shared-columns, .shared-column { display: grid; min-width: 0; align-content: start; gap: 16px; }

@@ -1,3 +1,4 @@
+import { useIsMobile } from '../../hooks/use-mobile'
 import { StatCard } from '../classes/class-performance'
 import { TestRing, ResultStages, ResultProgress } from './test-stats'
 import { Chip } from '../../components/ui/chip'
@@ -37,6 +38,7 @@ import {
 import './teacher.css'
 
 export function TeacherTests({ data }: { data: ClassroomData }) {
+  const mobile = useIsMobile()
   const reviewFilter = useRef<HTMLButtonElement>(null)
   const searchInput = useRef<HTMLInputElement>(null)
   const [classFilter, setClassFilter] = useState('all')
@@ -67,6 +69,13 @@ export function TeacherTests({ data }: { data: ClassroomData }) {
     { id: 'drafts', label: 'Drafts', count: matching.length - assignedCount },
   ] satisfies { id: TeacherView; label: string; count: number }[]
 
+  const createTest = (
+    <ActionLink href="#/tests/new" size="default">
+      <Plus data-icon="inline-start" />
+      Create test
+    </ActionLink>
+  )
+
   if (!data.tests.length) {
     return (
       <div className="tc-page">
@@ -76,12 +85,7 @@ export function TeacherTests({ data }: { data: ClassroomData }) {
             pose="peek"
             title="Create your first test"
             description="Add questions, choose a class, and collect student marks for review."
-            action={
-              <ActionLink href="#/tests/new" size="default">
-                <Plus data-icon="inline-start" />
-                Create test
-              </ActionLink>
-            }
+            action={createTest}
           />
         </Card>
       </div>
@@ -101,6 +105,7 @@ export function TeacherTests({ data }: { data: ClassroomData }) {
             })),
           ]}
           onChange={value => { setClassFilter(value); setPage(1) }} />
+        {mobile && createTest}
       </div>
       <section className="class-stats tc-test-summary" aria-label="Results for matching tests">
         <div className="class-stats-grid">
@@ -164,10 +169,7 @@ export function TeacherTests({ data }: { data: ClassroomData }) {
                   }}
                 />
               </label>
-              <ActionLink href="#/tests/new" size="default">
-                <Plus data-icon="inline-start" />
-                Create test
-              </ActionLink>
+              {!mobile && createTest}
             </div>
           </div>
           <div className="tc-library-results">

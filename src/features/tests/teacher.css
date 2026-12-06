@@ -1050,3 +1050,27 @@
 .tc-review-subject .subject-icon { width: 1em; height: 1em; }
 .tc-review-class { border-inline-start: 1px solid var(--border); padding-inline-start: 12px; }
 .tc-review-facts { font-variant-numeric: tabular-nums; line-height: 1.5; }
+
+@media (width < 48rem) {
+  .tc-editor-page :is(input, textarea, [data-slot="select-trigger"]) { font-size: 1rem; }
+}
+
+@media (width < 48rem) {
+  .tc-tests-page .tc-library-scope {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .tc-tests-page .tc-library-scope > * { width: auto; min-width: 0; }
+  .tc-tests-page .tc-library-scope > a { min-height: 44px; }
+  .tc-tests-page .tc-library-tools { grid-template-columns: minmax(0, 1fr); padding-block: 4px 10px; }
+  .tc-test-summary .class-stats-grid { gap: 0; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); }
+  .tc-test-summary .class-stat {
+    flex-direction: row; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0 6px;
+    border: 0; border-radius: 0; padding: 3px 12px; background: transparent; box-shadow: none;
+  }
+  .tc-test-summary .class-stat + .class-stat { border-top: 1px solid var(--border); }
+  .tc-test-summary .class-stat-value { font-size: 1.125rem; }
+}

@@ -585,7 +585,7 @@ export function Library({ client, userId }: { client: Backend; userId: string })
                         <div className="library-content-heading">
                           <div className="library-composer-title">
                             <h2 ref={composerHeading} tabIndex={-1}>{editing ? 'Edit source' : 'Add source'}</h2>
-                            <FieldDescription id="import-hint">Import text from a PDF, TXT or Markdown file.</FieldDescription>
+                            <FieldDescription id="import-hint"><span className="max-md:hidden">Import text from a </span>PDF, TXT or Markdown<span className="max-md:hidden"> file.</span></FieldDescription>
                           </div>
                           <input
                             hidden
@@ -619,7 +619,7 @@ export function Library({ client, userId }: { client: Backend; userId: string })
                               aria-describedby="import-hint"
                               onClick={() => upload.current?.click()}
                             >
-                              {textHidden || content.trim() ? 'Replace from file' : 'Import file'}
+                              {textHidden || content.trim() ? <>Replace<span className="max-md:hidden"> from</span> file</> : 'Import file'}
                             </Button>
                           )}
                         </div>

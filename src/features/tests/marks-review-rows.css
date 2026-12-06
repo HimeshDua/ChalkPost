@@ -1,10 +1,10 @@
 /* Student marking rows use one reachable action line on narrow screens. */
 @container teacher-console (max-width: 580px) {
   .tc-review-list .tc-review-row {
-    gap: 10px;
+    gap: 8px;
     padding: 12px;
   }
-  .tc-review-row .tc-row-identity { gap: 10px; }
+  .tc-review-row .tc-row-identity { gap: 8px; }
   .tc-review-row .tc-name a { min-height: 44px; display: grid; align-items: center; }
   .tc-review-row .tc-name strong { line-height: 1.4; }
   .tc-review-row .tc-review-action-cell { width: 100%; }
@@ -16,8 +16,9 @@
   }
   .tc-review-row .tc-marks-form > [data-slot="field"] { grid-column: auto; min-width: 0; }
   .tc-review-row .tc-marks-form :is(input, button) { min-height: 44px; height: auto; }
-  .tc-review-row .tc-marks-form input { height: 44px; font-size: 1rem; }
-  .tc-review-row .tc-score-input { min-width: 0; padding-inline-end: 10px; gap: 4px; }
+  .tc-review-row .tc-marks-form input { min-height: 0; height: 100%; font-size: 1rem; }
+  .tc-review-row .tc-score-input { height: 44px; min-width: 0; padding-inline-end: 10px; gap: 4px; }
+  .tc-review-row .tc-marks-form :is(.tc-row-save, .tc-absence) { height: 44px; border-radius: var(--radius-md); }
   .tc-review-row .tc-row-save { min-width: 76px; padding-inline: 10px; }
   .tc-review-row .tc-row-save-label {
     position: static;
@@ -27,6 +28,8 @@
     margin: 0;
     overflow: visible;
     clip: auto;
+    clip-path: none;
+    border-width: 0;
     white-space: normal;
   }
   .tc-review-row .tc-marks-form .tc-absence {

@@ -34,6 +34,7 @@ import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { Empty, Notice } from '../../components/classroom'
 import '../../styles/people.css'
+import './classes-mobile.css'
 
 const filterIcons = {
   all: UsersIcon,

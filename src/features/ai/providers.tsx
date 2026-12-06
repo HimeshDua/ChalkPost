@@ -20,6 +20,7 @@ import { Input } from '../../components/ui/input'
 import { Field, FieldError, FieldGroup, FieldLabel } from '../../components/ui/field'
 import { invoke, names, provider, settings, type Provider } from './api'
 import { z } from 'zod'
+import './providers.css'
 import {
   modelInfoSchema,
   modelOptions,
@@ -126,7 +127,7 @@ export function Providers({ client }: { client: Backend }) {
     )
   }
   return (
-    <div className="min-w-0">
+    <div className="ai-settings min-w-0">
       <PageHeader
         title="AI settings"
         description="Choose a provider and model for question generation."
@@ -304,7 +305,7 @@ function ProviderRow({
     <section
       ref={section}
       aria-labelledby={id + '-title'}
-      className="min-w-0 px-3 py-3 sm:px-4"
+      className="ai-provider min-w-0 px-3 py-3 sm:px-4"
       onKeyDown={(event) => {
         if (mode && !busy && event.key === 'Escape' && !event.nativeEvent.isComposing) close()
       }}
@@ -345,6 +346,7 @@ function ProviderRow({
               type="button"
               variant="outline"
               size="sm"
+              data-provider-model
               className="col-span-full row-start-2 min-w-0 justify-between sm:col-span-1 sm:col-start-3 sm:row-start-1 sm:mr-1 sm:max-w-full sm:justify-self-end"
               disabled={busy}
               aria-label={'Choose model for ' + names[id]}
@@ -564,7 +566,7 @@ function ProviderRow({
               </>
             )}
             {error && <Notice error>{error}</Notice>}
-            <div className="flex flex-wrap justify-end gap-2">
+            <div className="ai-provider-actions flex flex-wrap justify-end gap-2">
               <Button
                 autoFocus={mode === 'remove'}
                 type="button"

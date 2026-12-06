@@ -32,6 +32,7 @@ import { Mascot, mascotKey, mascotOptions } from '../../components/mascots'
 import type { MascotKey } from '../../components/mascots'
 import { Notice, PageHeader } from '../../components/classroom'
 import '../../styles/people.css'
+import './profile.css'
 
 function ProfileEditor({
   client,
