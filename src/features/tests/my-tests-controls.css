@@ -7,19 +7,19 @@
   .student-records[data-my-tests-controls] .class-record-tabs {
     flex-wrap: wrap;
     justify-content: flex-start;
-    gap: 4px;
+    gap: 4px 6px;
     padding-block: 4px 0;
     border-bottom: 0;
     overflow: visible;
   }
-  .student-records[data-my-tests-controls] .class-record-tabs [role="tab"] {
+  :is(.student-records[data-my-tests-controls], .student-notification-toolbar, .student-record[data-view="student"] .progress-records) .class-record-tabs [role="tab"] {
     position: relative;
     isolation: isolate;
     flex: 0 1 auto;
     justify-content: center;
     min-width: 44px;
     min-height: 44px;
-    padding: 8px 6px;
+    padding: 8px 10px;
     border: 0;
     border-radius: 999px;
     background: transparent;
@@ -29,24 +29,27 @@
     overflow-wrap: anywhere;
     touch-action: manipulation;
   }
-  .student-records[data-my-tests-controls] .class-record-tabs [role="tab"]::before {
+  :is(.student-records[data-my-tests-controls], .student-notification-toolbar, .student-record[data-view="student"] .progress-records) .class-record-tabs [role="tab"]::before {
     content: '';
     position: absolute;
     z-index: -1;
-    inset: 4px 0;
-    border: 1px solid color-mix(in oklab, var(--border), var(--foreground) 30%);
+    inset: 6px 0;
+    border: 1px solid var(--border);
+    background: var(--card);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
     border-radius: inherit;
     pointer-events: none;
   }
-  .student-records[data-my-tests-controls] .class-record-tabs [aria-selected="true"] {
-    color: var(--foreground);
+  :is(.student-records[data-my-tests-controls], .student-notification-toolbar, .student-record[data-view="student"] .progress-records) .class-record-tabs [aria-selected="true"] {
+    color: var(--link);
+    font-weight: 600;
   }
-  .student-records[data-my-tests-controls] .class-record-tabs [aria-selected="true"]::before {
-    border-color: color-mix(in oklab, var(--border), var(--foreground) 50%);
-    background: var(--muted);
+  :is(.student-records[data-my-tests-controls], .student-notification-toolbar, .student-record[data-view="student"] .progress-records) .class-record-tabs [aria-selected="true"]::before {
+    border-color: color-mix(in oklab, var(--link) 42%, var(--border));
+    background: var(--selection);
   }
-  .student-records[data-my-tests-controls] .class-record-tabs [role="tab"]:active::before {
-    background: var(--accent);
+  :is(.student-records[data-my-tests-controls], .student-notification-toolbar, .student-record[data-view="student"] .progress-records) .class-record-tabs [role="tab"]:active::before {
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 12%);
   }
   .student-records[data-my-tests-controls] .class-record-tabs [data-slot="chip"],
   .my-tests-tab-desktop { display: none; }

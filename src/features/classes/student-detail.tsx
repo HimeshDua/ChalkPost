@@ -5,7 +5,7 @@ import { StudentEditor, type EditorMode } from './student-editor'
 import { useStudentContact } from './student-contact'
 import { RecordTabs as Tabs } from '../../components/ui/record-tabs'
 import { StatCard } from './class-performance'
-import { ResultProgress } from '../tests/test-stats'
+import { ApprovedResultsRing, RecentScoreBars } from '../tests/test-stats'
 import { Empty, PageHeader } from '../../components/classroom'
 import { KeyIcon } from '@phosphor-icons/react/dist/csr/Key'
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple'
@@ -102,12 +102,12 @@ export function StudentDetail({ record, teacher, client, refresh }: {
             <StatCard title="Overall grade" value={overall ? <>{overall.grade}<small> · {overall.percentage}%</small></> : 'Not graded'}
               detail={<p>The grade uses total marks earned across approved tests, weighted by each test’s maximum marks.</p>} />
             <StatCard title="Marks earned" value={overall ? <>{record.earned}<small> / {record.possible}</small></> : 'No marks yet'}
-              detail={<p>Only approved marks count towards this total.</p>}>
-              <ResultProgress label="Marks earned" value={record.earned} total={record.possible} />
+              detail={<p>Only approved marks count towards this total. The bars show percentages for the latest six approved tests, oldest first.</p>}>
+              <RecentScoreBars scores={scores} />
             </StatCard>
             <StatCard title="Approved results" value={<>{scores.length}<small> of {history.length}</small></>}
               detail={<p>Tests with approved marks out of all assigned tests, including absences.</p>}>
-              <ResultProgress label="Approved results" value={scores.length} total={history.length} />
+              <ApprovedResultsRing value={scores.length} total={history.length} />
             </StatCard>
           </div>
         </div>

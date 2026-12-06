@@ -1,5 +1,5 @@
 import { StatCard } from '../classes/class-performance'
-import { TestRing, ResultStages, ResultProgress } from './test-stats'
+import { ApprovedResultsRing, TestRing, ResultStages, ResultProgress } from './test-stats'
 import { nextTestActivity } from './student-activity'
 import { ChevronRight } from '../../components/icons'
 import { SubjectIcon, SubjectLabel } from '../../components/subject-icon'
@@ -160,7 +160,7 @@ export function StudentTests({ assigned }: Pick<ReturnType<typeof studentDashboa
             </StatCard>
             <StatCard title="Approved results" value={<>{counts.results}<small> of {total}</small></>}
               detail={<p>Only approved marks count towards your overall grade. Tests marked absent are excluded.</p>}>
-              <ResultProgress label="Approved results" value={counts.results} total={total} />
+              <ApprovedResultsRing value={counts.results} total={total} />
             </StatCard>
           </div>
         </section>
@@ -257,6 +257,9 @@ export function StudentTest({
   const result =
     status === 'Absent' || approved === null ? null : gradeResult(approved, test.max_marks)
 
+  const [draftMarks, setDraftMarks] = useState(() => assignment.submitted_marks?.toString() ?? '')
+  const savedMarks = assignment.submitted_marks
+  const unchanged = savedMarks !== null && draftMarks.trim() !== '' && Number(draftMarks) === savedMarks
   const validateMarks = marksValidator(test.max_marks, setMarksError)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -269,6 +272,7 @@ export function StudentTest({
       event.currentTarget.querySelector<HTMLInputElement>('input')?.focus()
       return
     }
+    if (parsed.data === savedMarks) return
     setBusy(true)
     setError('')
     const notification = toast.loading('Submitting marks…')
@@ -366,12 +370,11 @@ export function StudentTest({
                         required
                         onChange={(event) => {
                           setError('')
+                          setDraftMarks(event.target.value)
                           validateMarks(event.target.value)
                         }}
                         onBlur={(event) => validateMarks(event.target.value)}
-                        defaultValue={
-                          assignment.submitted_marks?.toString() ?? ''
-                        }
+                        value={draftMarks}
                         disabled={busy}
                       />
                       <span aria-hidden="true" className="student-detail-denominator">/ {test.max_marks}</span>
@@ -386,7 +389,7 @@ export function StudentTest({
                         {marksError}
                       </FieldError>
                     )}
-                    <Button type="submit" disabled={busy}>
+                    <Button type="submit" disabled={busy || unchanged}>
                       {busy
                         ? 'Submitting…'
                         : assignment.submitted_marks === null

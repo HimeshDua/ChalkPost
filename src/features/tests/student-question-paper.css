@@ -17,7 +17,20 @@
     line-height: 1.5;
   }
 
-  .student-detail .question-paper > header button { min-height: 44px; }
+  :is(.student-detail, .tc-review-page) :is(.question-paper > header, .tc-test-actions) .export-menu > button {
+    position: relative;
+    height: auto;
+    min-height: 32px;
+    padding: 4px 10px;
+    gap: 5px;
+    font-size: .8125rem;
+    line-height: 1.25;
+  }
+  :is(.student-detail, .tc-review-page) :is(.question-paper > header, .tc-test-actions) .export-menu > button::after {
+    content: '';
+    position: absolute;
+    inset: -6px 0;
+  }
 
   .student-detail .question-paper > p { padding-inline: 16px; }
 

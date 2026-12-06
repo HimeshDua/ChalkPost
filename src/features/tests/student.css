@@ -151,23 +151,8 @@
   .student-notification-toolbar .class-record-tabs {
     flex: 0 1 auto;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 4px 6px;
     margin: 0;
-  }
-  .student-notification-toolbar [role="tab"] {
-    flex: none;
-    justify-content: center;
-    min-width: 0;
-    padding: 8px 10px;
-    border: 1px solid color-mix(in oklab, var(--border), var(--foreground) 30%);
-    border-radius: 999px;
-    font-size: .875rem;
-    color: var(--muted-foreground);
-  }
-  .student-notification-toolbar [role="tab"][aria-selected="true"] {
-    background: var(--muted);
-    color: var(--foreground);
-    border-color: color-mix(in oklab, var(--border), var(--foreground) 50%);
   }
   .student-notification-toolbar [role="tab"] [data-slot="chip"] { display: none; }
   .student-notification-toolbar > button { flex: none; margin-inline-start: auto; padding-inline: 8px; }

@@ -100,7 +100,7 @@ function RouteContent({
     if (test && assignment) {
       return (
         <TestDetail key={route} client={client} summary={test}>{detail => (
-          <StudentTest test={detail} assignment={assignment} client={client} refresh={refresh} />
+          <StudentTest key={assignment.submitted_at ?? assignment.submitted_marks ?? 'unsubmitted'} test={detail} assignment={assignment} client={client} refresh={refresh} />
         )}</TestDetail>
       )
     }
