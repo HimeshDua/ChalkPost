@@ -1,3 +1,5 @@
+import { FlagPennantIcon } from '@phosphor-icons/react/dist/csr/FlagPennant'
+import { UsersThreeIcon } from '@phosphor-icons/react/dist/csr/UsersThree'
 import { optionLabels, readQuestion } from './question-text'
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../components/ui/dialog'
 import { Mascot } from '../../components/mascots'
@@ -262,8 +264,8 @@ export function GroupMarks({ client, test, assignments, avatars, roster, refresh
                     label="Scoring mode"
                     value={kind}
                     options={[
-                      { id: 'group', name: 'Group' },
-                      { id: 'team', name: 'Team' },
+                      { id: 'group', name: 'Group', icon: <UsersThreeIcon aria-hidden size={18} weight="duotone" /> },
+                      { id: 'team', name: 'Team', icon: <FlagPennantIcon aria-hidden size={18} weight="duotone" /> },
                     ]}
                     onChange={(v) => {
                       change()
