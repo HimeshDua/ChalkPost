@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171717" />
+    <title>You’re offline · ChalkPost</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100svh; display: grid; place-items: center; background: #fff; color: #171717; font: 16px/1.6 system-ui, sans-serif; padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+      main { width: 100%; max-width: 420px; }
+      .brand { margin: 0 0 48px; font-size: 18px; font-weight: 650; }
+      h1 { margin: 0 0 12px; font-size: 28px; font-weight: 650; line-height: 1.2; letter-spacing: -.025em; }
+      p { margin: 0; color: #555; }
+      button { margin-top: 24px; padding: 10px 18px; min-height: 44px; border: 1px solid #1461c3; border-radius: 10px; background: #1461c3; color: #fff; font: 600 14px/1.5 system-ui, sans-serif; cursor: pointer; touch-action: manipulation; }
+      button:active { background: #104d9b; }
+      button:focus-visible { outline: 3px solid #1461c3; outline-offset: 4px; }
+      @media (prefers-color-scheme: dark) { body { background: #171717; color: #f5f5f5; } p { color: #b5b5b5; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="brand">ChalkPost</p>
+      <h1>You’re offline</h1>
+      <p>Connect to the internet to load your classroom, tests and marks.</p>
+      <button type="button" onclick="window.location.reload()">Try again</button>
+    </main>
+  </body>
+</html>

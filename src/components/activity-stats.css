@@ -1,0 +1,52 @@
+.metric-strip.activity-stats {
+  --inset: clamp(16px, 2.5cqi, 28px);
+  margin: 0 0 22px;
+  padding-block: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 5%);
+}
+
+.activity-stats [data-metric="students"] { --ink: light-dark(#087563, #63dbbc); }
+.activity-stats [data-metric="assigned"] { --ink: light-dark(#245ec7, #8ebaff); }
+.activity-stats [data-metric="review"] { --ink: var(--link); }
+.activity-stats [data-metric="drafts"] { --ink: light-dark(#7044ba, #c2a6ff); }
+
+.metric-strip.activity-stats > div {
+  position: relative;
+  min-width: 0;
+  padding-inline: calc(var(--inset) + 54px) var(--inset);
+  row-gap: 3px;
+}
+
+.activity-stats dt { font-weight: 500; }
+.activity-stats dt span {
+  position: absolute;
+  inset-inline-start: var(--inset);
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  background: color-mix(in oklch, var(--ink) 10%, var(--card));
+}
+.activity-stats dd[data-pending="true"] { color: var(--ink); }
+
+@container workspace (max-width: 42rem) {
+  .metric-strip.activity-stats { padding-block: 14px; }
+  .metric-strip.activity-stats > div { padding-inline: clamp(8px, 2.5cqi, 16px); }
+  .activity-stats dt span {
+    position: static;
+    transform: none;
+    width: 30px;
+    height: 30px;
+    margin-bottom: 8px;
+  }
+  .activity-stats dt svg { width: 17px; height: 17px; }
+  .metric-strip.activity-stats dd { font-size: 1.375rem; }
+}

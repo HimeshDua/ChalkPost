@@ -1,0 +1,82 @@
+/* Student dashboard follows the compact card system used throughout ChalkPost. */
+.student-workspace { max-width: 1100px; margin-inline: auto; }
+.student-workspace .page-heading { margin-bottom: 24px; }
+.student-workspace .heading-row { align-items: center; }
+.student-workspace .heading-row > div { min-width: 0; }
+.student-workspace .people-panel { gap: 0; padding: 0; overflow: hidden; border-radius: var(--radius-xl); box-shadow: none; }
+.student-workspace .people-panel-header { padding-block: 18px; }
+.student-workspace .people-panel-header [data-slot="card-title"] { font-size: 15px; line-height: 1.4; font-weight: 600; }
+.student-workspace .people-view-switch { width: 100%; border-radius: 0; padding-block: 8px; gap: 6px; box-shadow: none; border-bottom: 1px solid var(--border); }
+.student-workspace .people-view-button { border-radius: var(--radius); border: 1px solid transparent; padding-inline: 12px; }
+.student-workspace .people-view-button[aria-pressed="true"] { border-color: var(--border); background: var(--muted); color: var(--foreground); }
+.student-workspace .people-test-row { min-height: 78px; gap: 16px; }
+.student-workspace .people-test-row .people-class-name strong { color: var(--foreground); font-size: 14px; font-weight: 620; line-height: 1.45; }
+.student-workspace .people-test-name { display: grid; gap: 4px; }
+.student-workspace .people-test-name > span { line-height: 1.5; }
+.student-workspace .people-resource-icon { flex: 0 0 36px; width: 36px; height: 40px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--muted); color: var(--foreground); }
+.student-workspace .people-test-link { color: var(--link); font-weight: 600; min-height: 44px; }
+.student-detail .people-marks-panel { align-self: start; }
+.student-detail .people-marks-body { padding-block: 20px; gap: 18px; }
+.student-detail .people-marks-form { gap: 16px; }
+.student-detail .people-marks-form [data-slot="input"] { min-height: 46px; font-size: 18px; }
+.student-detail .people-marks-form button { min-height: 44px; }
+.student-detail .people-result { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,.6fr); gap: 8px; }
+.student-detail .people-result > div { padding: 16px; border-radius: var(--radius); background: var(--muted); }
+.student-detail .people-result dd { font-size: 34px; letter-spacing: -.03em; margin-top: 10px; }
+.student-detail .people-result small { white-space: nowrap; }
+.student-detail .people-score { margin-block: 4px; gap: 10px; color: var(--foreground); }
+.student-score-label { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; font-size: 12px; }
+.student-score-label span { color: var(--muted-foreground); }
+.student-detail .people-score [data-slot="progress"] { height: 5px; }
+.student-submitted { display: grid; gap: 7px; padding: 16px; border-radius: var(--radius); background: var(--muted); }
+.student-submitted > span { font-size: 12px; color: var(--muted-foreground); }
+.student-submitted > strong { font-size: 30px; line-height: 1.2; letter-spacing: -.03em; }
+.student-submitted small { font-size: 14px; font-weight: 400; color: var(--muted-foreground); }
+.student-form-actions { border-top: 1px solid var(--border); margin: 2px calc(-1 * var(--people-gutter)) -20px; padding: 16px var(--people-gutter); background: color-mix(in srgb,var(--muted) 35%,var(--card)); }
+.student-attendance { display: grid; gap: 12px; padding-block: 4px; }
+.student-attendance > strong { font-size: 17px; }
+.student-attendance p { line-height: 1.65; }
+.student-overview-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; margin-block: 20px; }
+.student-section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 14px var(--people-gutter); border-bottom: 1px solid var(--border); }
+.student-section-heading h2 { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; line-height: 1.4; }
+.student-section-heading h2 svg { flex: none; }
+.student-section-heading > a { display: inline-flex; align-items: center; min-height: 44px; color: var(--link); font-size: 13px; font-weight: 550; }
+.student-section-heading button, .student-section-footer button { min-height: 44px; }
+.student-section-empty { padding: 20px var(--people-gutter); color: var(--muted-foreground); line-height: 1.6; }
+.student-recent-results li + li, .student-notification-list li + li { border-top: 1px solid var(--border); }
+.student-recent-results a { display: flex; justify-content: space-between; gap: 16px; padding: 16px var(--people-gutter); color: var(--foreground); }
+.student-recent-results a > span { min-width: 0; overflow-wrap: anywhere; }
+.student-recent-results a > span:last-child { flex: none; text-align: end; font-variant-numeric: tabular-nums; }
+.student-recent-results strong { display: block; font-size: 14px; font-weight: 600; line-height: 1.5; }
+.student-recent-results small { display: block; margin-top: 4px; font-size: 12px; color: var(--muted-foreground); line-height: 1.5; }
+.student-notification-list li { display: flex; align-items: center; gap: 8px; padding-inline-end: 12px; }
+.student-notification-list li[data-unread=true] { background: color-mix(in srgb, var(--primary) 5%, var(--card)); }
+.student-notification-list a { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; gap: 6px 16px; justify-content: space-between; padding: 14px var(--people-gutter); color: var(--foreground); }
+.student-notification-list a > span { display: grid; min-width: 0; gap: 4px; overflow-wrap: anywhere; }
+.student-notification-list strong { font-size: 13px; font-weight: 600; }
+.student-notification-list a > span > span, .student-notification-list time { font-size: 12px; color: var(--muted-foreground); line-height: 1.5; }
+.student-notification-list button { flex: none; min-width: 44px; min-height: 44px; }
+.student-notification-note { padding: 12px var(--people-gutter); color: var(--muted-foreground); font-size: 12px; line-height: 1.5; }
+.student-section-footer { padding-inline: var(--people-gutter); }
+.student-progress-empty { padding-block: 4px 20px; font-size: 13px; line-height: 1.6; color: var(--muted-foreground); }
+.student-dashboard-chart { min-width: 0; margin-block: 20px; }
+.student-dashboard-chart .record-chart { border-radius: var(--radius-xl); box-shadow: none; }
+.student-dashboard-chart .record-switch button { min-height: 44px; }
+@container workspace (min-width: 900px) {
+  .student-overview-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .student-recent-results a:hover, .student-notification-list a:hover { background: var(--muted); }
+}
+
+@container workspace (max-width: 720px) {
+  .student-workspace .people-test-row { grid-template-columns: minmax(0,1fr) auto; gap: 4px 12px; padding-block: 13px; }
+  .student-workspace .people-test-row > .people-class-name { grid-column: 1 / -1; }
+  .student-workspace .people-test-row > [data-slot="chip"] { grid-column: 1; grid-row: 2; margin-left: 47px; justify-self: start; white-space: normal; max-width: calc(100% - 47px); overflow-wrap: anywhere; }
+  .student-workspace .people-test-row .people-test-link { grid-column: 2; grid-row: 2; }
+}
+@media (max-width: 480px) {
+  .student-workspace .people-view-switch { width: 100%; }
+  .student-workspace .people-test-row { gap: 3px 8px; }
+  .student-workspace .people-test-link { font-size: 12px; gap: 3px; }
+}

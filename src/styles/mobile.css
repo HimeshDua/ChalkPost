@@ -1,0 +1,81 @@
+@media (max-width: 760px) {
+  .console-header {
+    gap: 4px;
+    padding-inline: 16px 10px;
+  }
+
+  .console-header :is(.find-trigger, [data-sidebar="trigger"]) {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .find-dialog {
+    margin: 0; overflow-y: auto;
+    width: calc(100% - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+
+  .find-field button, #destinations [role=option] {
+    min-height: 44px;
+  }
+
+  #destinations {
+    max-height: calc(100dvh - 120px);
+    overscroll-behavior: contain;
+  }
+
+  .cp-login-fields :is(.cp-login-input, .cp-login-submit),
+  .people-marks-form .cp-button {
+    min-height: 48px;
+  }
+
+  .people-marks-form .cp-button {
+    width: 100%;
+  }
+
+  :is(.people-metrics, .people-result, .tc-metrics, .tc-review-summary) dd {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .people-test-row:active {
+    background: var(--chalk-accent-tint);
+  }
+}
+
+/* Keep four filters balanced when their counts no longer fit one row. */
+@media (max-width: 480px) {
+  .people-page .people-view-switch {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px;
+    padding: 6px;
+  }
+
+  .people-page .people-view-switch .people-view-button {
+    height: auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    min-height: 44px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    justify-content: center;
+    white-space: normal;
+    line-height: 1.25;
+  }
+
+  .people-page .people-view-switch .people-view-button[aria-pressed=true] {
+    border-color: var(--ring);
+    background: var(--chalk-accent-tint);
+    color: var(--foreground);
+  }
+}
+
+@media (max-width: 767px), (pointer: coarse) {
+  :is(input[data-slot="input"], [data-slot="select-trigger"], [data-slot="select-item"], textarea[data-slot="textarea"]) {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  :is(form, .console-body, [data-slot="dialog-footer"]) button[data-slot="button"] { min-height: 44px; }
+}

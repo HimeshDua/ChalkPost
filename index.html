@@ -2,9 +2,22 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>vite-app</title>
+    <meta name="theme-color" content="#ffffff" />
+    <script>
+      let dark = matchMedia('(prefers-color-scheme: dark)').matches
+      try {
+        const saved = localStorage.getItem('chalkpost.theme')
+        if (saved === 'light' || saved === 'dark') dark = saved === 'dark'
+      } catch {}
+      document.documentElement.classList.toggle('dark', dark)
+      document.documentElement.dataset.mode = dark ? 'dark' : 'light'
+      document.querySelector('meta[name="theme-color"]').content = dark ? '#171717' : '#ffffff'
+    </script>
+    <link rel="icon" type="image/png" sizes="32x32" href="/dot/icon-32.png" />
+    <link rel="apple-touch-icon" href="/dot/icon-180.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <title>ChalkPost</title>
   </head>
   <body>
     <div id="root"></div>

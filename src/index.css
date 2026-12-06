@@ -1,9 +1,32 @@
-@import "tailwindcss";
+/* Kumo registers utilities before Tailwind. Let state utilities override control defaults. */
+@layer base, chalk-controls, utilities;
+@import "@cloudflare/kumo/styles/tailwind";
+@import "tailwindcss" source(".");
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
 
+@source "../node_modules/@cloudflare/kumo/dist/**/*.js";
+
 @custom-variant dark (&:is(.dark *));
+
+/* Preserve ChalkPost typography and motion where Kumo overrides Tailwind defaults. */
+@theme {
+    --text-xs: 0.75rem;
+    --text-sm: 0.875rem;
+    --text-base: 1rem;
+    --text-lg: 1.125rem;
+    --text-lg--line-height: calc(1.75 / 1.125);
+    --default-transition-duration: 150ms;
+}
+
+@theme {
+    --shadow-action: inset 0 1px 0 rgb(255 255 255 / .28), inset 0 -1px 0 rgb(0 0 0 / .12), 0 1px 2px rgb(0 0 0 / .18), 0 2px 4px color-mix(in srgb, var(--primary) 16%, transparent);
+    --shadow-action-hover: inset 0 1px 0 rgb(255 255 255 / .32), inset 0 -1px 0 rgb(0 0 0 / .14), 0 2px 4px rgb(0 0 0 / .18), 0 3px 6px color-mix(in srgb, var(--primary) 18%, transparent);
+    --shadow-control: inset 0 1px 0 var(--control-highlight), 0 1px 2px rgb(0 0 0 / .10);
+    --shadow-control-hover: inset 0 1px 0 var(--control-highlight), 0 1px 3px rgb(0 0 0 / .16);
+    --shadow-action-pressed: inset 0 2px 3px rgb(0 0 0 / .18);
+}
 
 @theme inline {
     --font-heading: var(--font-sans);
@@ -37,6 +60,7 @@
     --color-popover: var(--popover);
     --color-card-foreground: var(--card-foreground);
     --color-card: var(--card);
+    --color-link: var(--link);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
     --radius-sm: calc(var(--radius) * 0.6);
@@ -55,8 +79,8 @@
     --card-foreground: oklch(0.145 0 0);
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.555 0.163 48.998);
-    --primary-foreground: oklch(0.987 0.022 95.277);
+    --primary: oklch(0.488 0.243 264.376);
+    --primary-foreground: oklch(0.97 0.014 254.604);
     --secondary: oklch(0.967 0.001 286.375);
     --secondary-foreground: oklch(0.21 0.006 285.885);
     --muted: oklch(0.97 0 0);
@@ -67,16 +91,16 @@
     --border: oklch(0.922 0 0);
     --input: oklch(0.922 0 0);
     --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.879 0.169 91.605);
-    --chart-2: oklch(0.769 0.188 70.08);
-    --chart-3: oklch(0.666 0.179 58.318);
-    --chart-4: oklch(0.555 0.163 48.998);
-    --chart-5: oklch(0.473 0.137 46.201);
+    --chart-1: oklch(0.809 0.105 251.813);
+    --chart-2: oklch(0.623 0.214 259.815);
+    --chart-3: oklch(0.546 0.245 262.881);
+    --chart-4: oklch(0.488 0.243 264.376);
+    --chart-5: oklch(0.424 0.199 265.638);
     --radius: 0.875rem;
     --sidebar: oklch(0.985 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.666 0.179 58.318);
-    --sidebar-primary-foreground: oklch(0.987 0.022 95.277);
+    --sidebar-primary: oklch(0.546 0.245 262.881);
+    --sidebar-primary-foreground: oklch(0.97 0.014 254.604);
     --sidebar-accent: oklch(0.97 0 0);
     --sidebar-accent-foreground: oklch(0.205 0 0);
     --sidebar-border: oklch(0.922 0 0);
@@ -90,8 +114,8 @@
     --card-foreground: oklch(0.985 0 0);
     --popover: oklch(0.205 0 0);
     --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.473 0.137 46.201);
-    --primary-foreground: oklch(0.987 0.022 95.277);
+    --primary: oklch(0.424 0.199 265.638);
+    --primary-foreground: oklch(0.97 0.014 254.604);
     --secondary: oklch(0.274 0.006 286.033);
     --secondary-foreground: oklch(0.985 0 0);
     --muted: oklch(0.269 0 0);
@@ -102,19 +126,80 @@
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
     --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.879 0.169 91.605);
-    --chart-2: oklch(0.769 0.188 70.08);
-    --chart-3: oklch(0.666 0.179 58.318);
-    --chart-4: oklch(0.555 0.163 48.998);
-    --chart-5: oklch(0.473 0.137 46.201);
+    --chart-1: oklch(0.809 0.105 251.813);
+    --chart-2: oklch(0.623 0.214 259.815);
+    --chart-3: oklch(0.546 0.245 262.881);
+    --chart-4: oklch(0.488 0.243 264.376);
+    --chart-5: oklch(0.424 0.199 265.638);
     --sidebar: oklch(0.205 0 0);
     --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.769 0.188 70.08);
-    --sidebar-primary-foreground: oklch(0.279 0.077 45.635);
+    --sidebar-primary: oklch(0.623 0.214 259.815);
+    --sidebar-primary-foreground: oklch(0.97 0.014 254.604);
     --sidebar-accent: oklch(0.269 0 0);
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);
     --sidebar-ring: oklch(0.556 0 0);
+}
+
+@layer chalk-controls {
+  :root { --control-highlight: rgb(255 255 255 / .9); }
+  .dark { --control-highlight: rgb(255 255 255 / .09); }
+
+  .cp-action, .cp-control {
+    background-clip: border-box;
+    background-image: linear-gradient(to bottom, var(--button-sheen), transparent 65%, rgb(0 0 0 / .04));
+  }
+  .cp-action {
+    --button-sheen: rgb(255 255 255 / .13);
+    border-color: color-mix(in srgb, var(--primary), black 19%);
+    border-bottom-color: color-mix(in srgb, var(--primary), black 34%);
+    text-shadow: 0 1px 1px rgb(0 0 0 / .12);
+  }
+  .dark .cp-action {
+    --button-sheen: rgb(255 255 255 / .18);
+    border-color: color-mix(in srgb, var(--primary), white 22%);
+    border-bottom-color: var(--primary);
+  }
+  .cp-control {
+    --button-sheen: light-dark(rgb(255 255 255 / .4), rgb(255 255 255 / .04));
+    border-color: color-mix(in srgb, var(--foreground) 19%, transparent);
+    border-bottom-color: color-mix(in srgb, var(--foreground) 26%, transparent);
+  }
+  :is(.cp-action, .cp-control):is(:active, :disabled, [aria-disabled="true"]) {
+    background-image: none;
+    text-shadow: none;
+  }
+  .cp-label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: fit-content;
+    max-width: 100%;
+    min-height: 20px;
+    padding: 1px 6px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    font-size: .75rem;
+    line-height: 1rem;
+    font-weight: 550;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: normal;
+  }
+  .cp-label::before, .cp-label::after { content: none; }
+  .cp-label-muted {
+    color: var(--secondary-foreground);
+    background: var(--muted);
+    border-color: var(--border);
+  }
+  .cp-label-blue {
+    color: light-dark(var(--chart-5), var(--chart-1));
+    background: color-mix(in oklch, var(--chart-3) 10%, var(--card));
+    border-color: color-mix(in oklch, var(--chart-2) 24%, transparent);
+  }
+  .cp-label-outline {
+    color: var(--link);
+    border-color: color-mix(in oklch, var(--chart-2) 38%, transparent);
+  }
 }
 
 @layer base {
@@ -124,7 +209,21 @@
   body {
     @apply bg-background text-foreground;
     }
+  button:not(:disabled), [role="button"]:not(:disabled) {
+    cursor: pointer;
+    }
   html {
     @apply font-sans;
     }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes cp-question-reveal {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .cp-question-reveal {
+    animation: cp-question-reveal 180ms ease-out backwards;
+  }
 }

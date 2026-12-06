@@ -1,0 +1,28 @@
+.dot-mascot {
+  display: block;
+  width: 96px;
+  height: 80px;
+  object-fit: contain;
+  flex: none;
+  pointer-events: none;
+  user-select: none;
+}
+.dot-mascot.dot-compact { width: 56px; height: 46px; }
+.dot-row { display: flex; align-items: center; gap: 12px; }
+.dot-row > :first-child { min-width: 0; }
+.dot-row > .dot-mascot { margin-left: auto; }
+.dot-login { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.dot-login > .dot-mascot { width: 68px; height: 54px; }
+@media (max-height: 480px) {
+  .dot-login > .dot-mascot { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dot-mascot:is([data-pose='peek'], [data-pose='cheer']) {
+    transform-origin: 50% 85%;
+    animation: dot-tilt 360ms ease-in-out;
+  }
+  @keyframes dot-tilt {
+    40% { transform: rotate(-3deg); }
+    70% { transform: rotate(1deg); }
+  }
+}

@@ -1,0 +1,9 @@
+.metric-strip.class-performance-metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  row-gap: 20px;
+}
+.class-performance-metrics > div:nth-child(odd) { border-inline-start: 0; }
+@media (min-width: 640px) {
+  .metric-strip.class-performance-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .class-performance-metrics > div + div { border-inline-start: 1px solid var(--border); }
+}

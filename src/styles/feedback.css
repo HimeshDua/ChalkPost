@@ -1,0 +1,99 @@
+[data-sonner-toaster] {
+  font-family: inherit;
+}
+[data-sonner-toaster] [data-sonner-toast].workspace-toast {
+  --normal-bg: var(--popover);
+  --normal-text: var(--popover-foreground);
+  --normal-border: var(--border);
+  --border-radius: var(--radius-lg, var(--radius));
+  padding: 14px 48px 14px 16px;
+  gap: 12px;
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+[data-sonner-toaster] .workspace-toast [data-title] {
+  font-weight: 550;
+  line-height: 1.45;
+}
+[data-sonner-toaster] .workspace-toast [data-description] {
+  color: var(--muted-foreground);
+  line-height: 1.5;
+}
+[data-sonner-toaster] .workspace-toast [data-icon] {
+  width: 24px;
+  height: 32px;
+  justify-content: center;
+  margin: 0;
+}
+[data-sonner-toaster] .workspace-toast [data-icon] .dot-compact {
+  width: 38px;
+  height: 32px;
+}
+[data-sonner-toaster] .workspace-toast:is([data-type='success'], [data-type='info']) [data-icon] {
+  width: 38px;
+}
+[data-sonner-toaster] .workspace-toast:is([data-type='error'], [data-type='warning']) [data-icon] {
+  color: var(--destructive);
+}
+[data-sonner-toaster] .workspace-toast [data-close-button] {
+  inset: 8px 8px auto auto;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  transform: none;
+  border: 0;
+  border-radius: var(--radius-md);
+  color: var(--muted-foreground);
+  background: transparent;
+}
+[data-sonner-toaster] .workspace-toast :is([data-close-button], [data-button]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-sonner-toaster] .workspace-toast [data-close-button]:hover {
+    background: var(--muted);
+    color: var(--foreground);
+  }
+}
+@media (any-pointer: coarse) {
+  [data-sonner-toaster] [data-sonner-toast].workspace-toast {
+    padding-inline-end: 60px;
+  }
+  [data-sonner-toaster] .workspace-toast :is([data-close-button], [data-button]) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast-spinner { animation: toast-spin 900ms linear infinite; }
+}
+@keyframes toast-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(button[data-slot='button'], button[data-sidebar='menu-button']) {
+    transition:
+      background-color 140ms ease-out,
+      color 140ms ease-out,
+      border-color 140ms ease-out,
+      box-shadow 140ms ease-out,
+      scale 100ms ease-out;
+  }
+  button:is([data-slot='button'], [data-sidebar='menu-button']):enabled:active {
+    scale: 0.985;
+  }
+  [data-slot='checkbox'][data-checked] svg {
+    animation: chalkpost-check 140ms ease-out;
+  }
+}
+@keyframes chalkpost-check {
+  from {
+    opacity: 0.5;
+    scale: 0.75;
+  }
+}
