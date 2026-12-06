@@ -1,5 +1,5 @@
 import { Mascot } from '../../components/mascots'
-import { Tabs } from '@base-ui/react/tabs'
+import { RecordTabs as Tabs } from '../../components/ui/record-tabs'
 import { ClassRosterTable } from './class-roster-table'
 import { ResultExport } from '../tests/result-export'
 import { Dot } from '../../components/dot'
@@ -296,8 +296,8 @@ export function ClassDetail({
     <div className="people-page class-detail">
       {header}
       <ClassStats data={data} tests={published} />
-      <Tabs.Root defaultValue="students" render={<Card className="class-records" />}>
-        <Tabs.List className="class-record-tabs" aria-label="Class records">
+      <Tabs.Root defaultValue="students">
+        <Tabs.List aria-label="Class records">
           <Tabs.Tab value="students">Students <Chip label={String(students.length)} /></Tabs.Tab>
           <Tabs.Tab value="tests">Tests <Chip label={String(published.length)} /></Tabs.Tab>
         </Tabs.List>

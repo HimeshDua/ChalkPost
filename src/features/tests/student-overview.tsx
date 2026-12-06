@@ -10,6 +10,7 @@ import { SubjectIcon } from '../../components/subject-icon'
 import { Close } from '../../components/icons'
 import { Button } from '../../components/ui/button'
 import { Chip } from '../../components/ui/chip'
+import { useIsMobile } from '../../hooks/use-mobile'
 import {
   Sheet,
   SheetClose,
@@ -38,6 +39,7 @@ export function StudentNotifications({ notifications, studentId }: {
   studentId: string
 }) {
   const key = 'chalkpost-notifications:' + studentId
+  const isMobile = useIsMobile()
   const [open, setOpen] = useState(false)
   useEffect(() => {
     if (!open) return
@@ -71,7 +73,7 @@ export function StudentNotifications({ notifications, studentId }: {
           </span>
         )}
       </SheetTrigger>
-      <SheetContent side="right" className="student-notification-sheet motion-reduce:transition-none" showCloseButton={false}>
+      <SheetContent side={isMobile ? 'bottom' : 'right'} className="student-notification-sheet motion-reduce:transition-none" showCloseButton={false}>
         <header className="student-notification-header">
           <div className="student-notification-heading">
             <SheetTitle>Notifications</SheetTitle>
@@ -162,12 +164,12 @@ function NotificationInbox({ notifications, read, unread, markRead, onOpenTest }
                         if (isUnread) markRead([item.id])
                         if (!event.ctrlKey && !event.metaKey && !event.shiftKey) onOpenTest()
                       }}>
-                      <SubjectIcon subject={item.subject} size={28} className="shrink-0" />
+                      <SubjectIcon subject={item.subject} size={28} className="student-notification-subject-icon shrink-0" />
                       <span className="student-notification-copy">
                         {isUnread && <span className="sr-only">Unread</span>}
                         <strong>{item.testTitle}</strong>
+                        <span className="student-notification-subject sr-only">{item.subject}<span className="sr-only">. </span></span>
                         <span className="student-notification-meta">
-                          <span className="sr-only">{item.subject}. </span>
                           {item.kind === 'approved'
                             ? <Chip tone="success" label={`Approved · ${item.marks} / ${item.maximum}`} />
                             : <Chip tone="info" label="Assigned" />}

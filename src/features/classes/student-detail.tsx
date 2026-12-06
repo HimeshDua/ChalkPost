@@ -3,14 +3,16 @@ import { Button } from '../../components/ui/button'
 import type { Backend } from '../../data/backend'
 import { StudentEditor, type EditorMode } from './student-editor'
 import { useStudentContact } from './student-contact'
-import { ChartLineUpIcon } from '@phosphor-icons/react/dist/csr/ChartLineUp'
+import { RecordTabs as Tabs } from '../../components/ui/record-tabs'
+import { StatCard } from './class-performance'
+import { ResultProgress } from '../tests/test-stats'
+import { Empty, PageHeader } from '../../components/classroom'
 import { KeyIcon } from '@phosphor-icons/react/dist/csr/Key'
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple'
-import { PageHeader } from '../../components/classroom'
 import { Mascot } from '../../components/mascots'
 import { Card } from '../../components/ui/card'
 import { SubjectIcon } from '../../components/subject-icon'
-import { GradeChip } from '../../components/ui/chip'
+import { Chip, GradeChip } from '../../components/ui/chip'
 import './student-charts.css'
 import './student-progress.css'
 import { StudentHistory } from './student-history'
@@ -26,6 +28,7 @@ export function StudentDetail({ record, teacher, client, refresh }: {
 }) {
   const { overall, scores, history, classes } = record
 
+  const subjects = scoresBySubject(scores)
   const classId = classes[0].id
   const contact = useStudentContact(client, teacher ? classId : undefined, record.id)
   const login = contact.result?.login
@@ -50,77 +53,111 @@ export function StudentDetail({ record, teacher, client, refresh }: {
   ) : null
 
   return (
-    <div className="student-record grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4" data-student-progress={!teacher || undefined}>
-      <PageHeader action={actions} title={
+    <div className="student-record grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4" data-view={teacher ? 'teacher' : 'student'}>
+      {teacher ? <PageHeader action={actions} title={
         <span className="flex min-w-0 items-center gap-3 wrap-anywhere [&>svg]:shrink-0">
           <Mascot variant={record.avatar} size={44} />
           {record.name}
         </span>
-      } />
+      } /> : <h1 className="sr-only">My progress</h1>}
+      {teacher && contact.result?.failed && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+          Couldn’t load student account controls.
+          <Button variant="outline" onClick={contact.retry}>Try again</Button>
+        </div>
+      )}
       {teacher && mode && allowed && (
         <StudentEditor key={mode} client={client} classId={classId} studentId={record.id}
           studentName={record.name} loginEmail={login?.username} mode={mode} busy={busy} setBusy={setBusy}
           refresh={refresh} onClose={() => setMode(undefined)} />
       )}
-      <Card className="record-grade" role="region" aria-labelledby="overall-grade">
-        <div className="record-grade-main">
-          <div className="record-ring">
-            <svg viewBox="0 0 80 80" aria-hidden="true">
-              <circle cx="40" cy="40" r="35" />
-              {overall && overall.percentage > 0 && (
-                <circle cx="40" cy="40" r="35" pathLength="100"
-                  strokeDasharray={overall.percentage + ' 100'} transform="rotate(-90 40 40)" />
+      <section className="class-stats" aria-label="Overall performance">
+        {!teacher && (
+          <div className="@min-[37rem]:hidden">
+            <Card>
+              {overall ? (
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4">
+                  <div className="min-w-0 space-y-1">
+                    <h2 className="text-sm font-semibold">Overall grade</h2>
+                    <p className="text-sm leading-5 text-muted-foreground wrap-anywhere">
+                      {record.earned} / {record.possible} marks · <span className="inline-block">{scores.length} approved {scores.length === 1 ? 'test' : 'tests'}</span>
+                    </p>
+                  </div>
+                  <div className="grid justify-items-end gap-1">
+                    <GradeChip grade={overall.grade} size="summary" />
+                    <span className="text-sm text-muted-foreground">{overall.percentage}%</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-1 px-4">
+                  <h2 className="text-sm font-semibold">No grade yet</h2>
+                  <p className="text-sm text-muted-foreground">Your grade will appear after your first approved result.</p>
+                </div>
               )}
-            </svg>
-            <strong>{overall?.grade ?? '\u2013'}</strong>
+            </Card>
           </div>
-          <div>
-            <h2 id="overall-grade">Overall grade</h2>
-            <p className="record-percentage">{overall ? overall.percentage + '%' : 'Not graded'}</p>
+        )}
+        <div className={teacher ? undefined : 'hidden @min-[37rem]:block'}>
+          <div className="class-stats-grid">
+            <StatCard title="Overall grade" value={overall ? <>{overall.grade}<small> · {overall.percentage}%</small></> : 'Not graded'}
+              detail={<p>The grade uses total marks earned across approved tests, weighted by each test’s maximum marks.</p>} />
+            <StatCard title="Marks earned" value={overall ? <>{record.earned}<small> / {record.possible}</small></> : 'No marks yet'}
+              detail={<p>Only approved marks count towards this total.</p>}>
+              <ResultProgress label="Marks earned" value={record.earned} total={record.possible} />
+            </StatCard>
+            <StatCard title="Approved results" value={<>{scores.length}<small> of {history.length}</small></>}
+              detail={<p>Tests with approved marks out of all assigned tests, including absences.</p>}>
+              <ResultProgress label="Approved results" value={scores.length} total={history.length} />
+            </StatCard>
           </div>
-          <dl className="record-grade-stats">
-            <div>
-              <dt>Marks earned</dt>
-              <dd>{overall ? <>{record.earned} <span>/ {record.possible}</span></> : '\u2013'}</dd>
-            </div>
-            <div>
-              <dt>Approved tests</dt>
-              <dd>{scores.length}</dd>
-            </div>
-          </dl>
         </div>
-      </Card>
-      <Card className="record-chart" role="region" aria-labelledby="subject-performance">
-        <header>
-          <h2 id="subject-performance"><ChartLineUpIcon aria-hidden />Performance by subject</h2>
-        </header>
-        <div className="record-bars">
-          {scores.length ? (
-            <ul>
-              {scoresBySubject(scores).map(([subject, rows]) => {
-                const { earned, possible, overall: grade } = aggregateGrades(rows)
-                if (!grade) return null
-                return (
-                  <li key={subject} className="flex items-center gap-3 py-3">
-                    <SubjectIcon subject={subject} size={36} className="shrink-0" />
-                    <div className="min-w-0 flex-1 wrap-anywhere">
-                      <h3 className="text-base leading-6 font-semibold tracking-tight">{subject}</h3>
-                      <div className="text-[0.8125rem] leading-5 text-muted-foreground">
-                        {earned} / {possible} marks &middot; {rows.length} {rows.length === 1 ? 'test' : 'tests'}
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1 @sm:flex-row @sm:items-center @sm:gap-3">
-                      <strong className="text-lg leading-6 font-semibold tracking-tight">{grade.percentage}%</strong>
-                      <span className="inline-flex w-9 justify-center"><GradeChip grade={grade.grade} /></span>
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          ) : <p className="py-3">No approved results yet.</p>}
-        </div>
-      </Card>
-      <StudentHistory rows={history} multipleClasses={classes.length > 1} mobileFilters={!teacher} />
+      </section>
+      <Tabs.Root defaultValue="tests" variant="progress">
+        <Tabs.List aria-label="Progress">
+          <Tabs.Tab value="tests">Test history <Chip label={String(history.length)} /></Tabs.Tab>
+          <Tabs.Tab value="subjects">Subjects <Chip label={String(subjects.length)} /></Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="tests" keepMounted>
+          <StudentHistory rows={history} multipleClasses={classes.length > 1} />
+        </Tabs.Panel>
+        <Tabs.Panel value="subjects">
+          {!subjects.length ? <Empty pose="sleep" title="No approved results yet"
+            description="Subject grades will appear when a teacher approves marks." /> : (
+            <div className="class-roster">
+              <table role="table" className="class-roster-table progress-subjects" aria-label="Approved results by subject">
+                <colgroup><col /><col className="class-roster-grade-column" /><col className="class-roster-metric-column" /></colgroup>
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader" scope="col">Subject</th>
+                    <th role="columnheader" scope="col">Grade</th>
+                    <th role="columnheader" scope="col" className="class-roster-count">Marks</th>
+                  </tr>
+                </thead>
+                <tbody role="rowgroup">{subjects.map(([subject, rows]) => {
+                  const { earned, possible, overall: grade } = aggregateGrades(rows)
+                  return (
+                    <tr role="row" key={subject} className="class-roster-row">
+                      <th role="rowheader" scope="row" className="class-roster-student">
+                        <div className="flex min-h-11 items-center gap-2">
+                          <SubjectIcon subject={subject} size={32} className="shrink-0" />
+                          <span className="class-roster-identity">
+                            <strong>{subject}</strong>
+                            <span className="class-roster-login">{rows.length} {rows.length === 1 ? 'test' : 'tests'}
+                              <span className="subject-mobile-marks"> · {earned} / {possible} marks</span>
+                            </span>
+                          </span>
+                        </div>
+                      </th>
+                      <td role="cell" className="class-roster-grade">{grade ? <GradeChip grade={grade.grade} label={grade.grade + ' · ' + grade.percentage + '%'} /> : 'No grade'}</td>
+                      <td role="cell" className="class-roster-count">{earned} / {possible}</td>
+                    </tr>
+                  )
+                })}</tbody>
+              </table>
+            </div>
+          )}
+        </Tabs.Panel>
+      </Tabs.Root>
     </div>
   )
 }

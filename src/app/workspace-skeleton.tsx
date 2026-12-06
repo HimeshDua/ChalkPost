@@ -21,7 +21,7 @@ function Metrics() {
 
 export function WorkspaceSkeleton({ route }: { route: string }) {
   const layout = workspaceLayout(route)
-  const title = <Skeleton className="h-6 w-2/5 max-w-44" />
+  const title = route === '/my-progress' ? null : <Skeleton className="h-6 w-2/5 max-w-44" />
   const list = <Panel><Skeleton className="h-9 w-full max-w-80" /><LoadingRows /></Panel>
   let body: ReactNode
   switch (layout) {
@@ -45,13 +45,45 @@ export function WorkspaceSkeleton({ route }: { route: string }) {
       body = <Panel><Skeleton className="h-5 w-28" /><Fields /></Panel>
       break
     case 'progress':
-      body = <><Metrics /><Panel><Skeleton className="h-5 w-32" /><LoadingRows /></Panel></>
+      body = <>
+        <div className="@container">
+          {route === '/my-progress' && (
+            <div className="flex items-center justify-between gap-4 rounded-xl border p-4 @min-[37rem]:hidden">
+              <div className="min-w-0 space-y-2"><Skeleton className="h-4 w-24" /><Skeleton className="h-3 w-40 max-w-full" /></div>
+              <Skeleton className="h-10 w-9 shrink-0" />
+            </div>
+          )}
+          <div className={route === '/my-progress' ? 'hidden gap-2 @min-[37rem]:grid @min-[37rem]:grid-cols-3' : 'grid gap-2 @min-[37rem]:grid-cols-3'}>
+            {[0, 1, 2].map(i => (
+              <div key={i} className="flex items-center justify-between gap-3 rounded-xl border p-4 @min-[37rem]:flex-col @min-[37rem]:items-start">
+                <Skeleton className="h-4 w-24" /><Skeleton className="h-6 w-14" />
+              </div>
+            ))}
+          </div>
+        </div>
+        <Panel>
+          <div className="flex gap-4"><Skeleton className="h-5 w-24" /><Skeleton className="h-5 w-20" /></div>
+          <Skeleton className="h-9 w-full max-w-80" />
+          <LoadingRows avatar />
+        </Panel>
+      </>
       break
     case 'metrics':
-      body = <><Metrics />{list}</>
+      body = route === '/my-tests' ? <>
+        <div className="hidden md:block"><Metrics /></div>
+        <div className="flex items-center gap-3 rounded-xl border p-3 md:hidden">
+          <Skeleton className="size-10 shrink-0" />
+          <div className="space-y-2"><Skeleton className="h-4 w-32" /><Skeleton className="h-3 w-24" /></div>
+        </div>
+        <div className="md:hidden"><Panel>
+          <div className="flex gap-2">{[0, 1, 2, 3].map(i => <Skeleton key={i} className="h-8 w-14" />)}</div>
+          <Skeleton className="h-9 w-full" /><LoadingRows avatar />
+        </Panel></div>
+        <div className="hidden md:block">{list}</div>
+      </> : <><Metrics />{list}</>
       break
     default:
       body = list
   }
-  return <LoadingRegion label="Loading page"><div className="space-y-5">{title}{body}</div></LoadingRegion>
+  return <LoadingRegion label="Loading page"><div className="space-y-5">{route === '/my-tests' ? <div className="hidden md:block">{title}</div> : title}{body}</div></LoadingRegion>
 }

@@ -4,7 +4,9 @@ import { Menu } from '@base-ui/react/menu'
 import { ChartLineUpIcon } from '@phosphor-icons/react/dist/csr/ChartLineUp'
 import { CaretUpDownIcon } from '@phosphor-icons/react/dist/csr/CaretUpDown'
 import { UserCircleIcon } from '@phosphor-icons/react/dist/csr/UserCircle'
-import { TestPaper, Users, BookOpen, Settings, Moon, LogOut } from '../components/icons'
+import { HugeiconsIcon } from '@hugeicons/react'
+import AnalyticsUpIcon from '@hugeicons/core-free-icons/AnalyticsUpIcon'
+import { TestPaper, FileValidation, Students, Bookshelf, Users, BookOpen, Settings, Moon, LogOut } from '../components/icons'
 import { DisclosureCaret } from '../components/disclosure-caret'
 import { ClassAvatar } from '../components/class-avatar'
 import { Mascot } from '../components/mascots'
@@ -15,6 +17,10 @@ import {
   SidebarHeader, SidebarMenu, SidebarMenuAction, SidebarMenuButton, SidebarMenuItem,
   SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, SidebarMenuSkeleton, SidebarRail, useSidebar,
 } from '../components/ui/sidebar'
+
+function ProgressIcon({ size }: { size: number }) {
+  return <HugeiconsIcon icon={AnalyticsUpIcon} size={size} strokeWidth={1.8} aria-hidden="true" />
+}
 
 export function WorkspaceSidebar({ home, route, teacher, hasAccess, loading, classes, name, role, email, avatar, signOut }: {
   home: string
@@ -35,14 +41,14 @@ export function WorkspaceSidebar({ home, route, teacher, hasAccess, loading, cla
   const [signOutError, setSignOutError] = useState('')
   const nav = teacher
     ? [
-        { href: '/tests', label: 'Tests', icon: TestPaper },
-        { href: '/classes', label: 'Classes', icon: Users },
-        { href: '/library', label: 'Subject library', icon: BookOpen },
+        { href: '/tests', label: 'Tests', icon: isMobile ? FileValidation : TestPaper },
+        { href: '/classes', label: 'Classes', icon: isMobile ? Students : Users },
+        { href: '/library', label: 'Subject library', icon: isMobile ? Bookshelf : BookOpen },
         { href: '/providers', label: 'AI settings', icon: Settings },
       ]
     : [
-        { href: '/my-tests', label: 'My tests', icon: TestPaper },
-        { href: '/my-progress', label: 'My progress', icon: ChartLineUpIcon },
+        { href: '/my-tests', label: 'My tests', icon: isMobile ? FileValidation : TestPaper },
+        { href: '/my-progress', label: 'My progress', icon: isMobile ? ProgressIcon : ChartLineUpIcon },
       ]
 
   async function handleSignOut() {
@@ -57,8 +63,16 @@ export function WorkspaceSidebar({ home, route, teacher, hasAccess, loading, cla
     }
   }
 
+  const identity = <>
+    <Mascot variant={avatar} size={32} />
+    <div className="sidebar-identity">
+      <span className="truncate font-semibold" title={name}>{name}</span>
+      <span className="truncate text-xs text-muted-foreground" title={email}>{email}</span>
+    </div>
+  </>
+
   return (
-    <Sidebar collapsible="icon" className="chalkpost-sidebar">
+    <Sidebar collapsible="icon" mobileSide="bottom" className="chalkpost-sidebar">
       <div className="flex min-h-0 flex-1 flex-col" onClick={(event) => {
         if (event.target instanceof Element && event.target.closest('a')) setOpenMobile(false)
       }}>
@@ -76,6 +90,28 @@ export function WorkspaceSidebar({ home, route, teacher, hasAccess, loading, cla
           </SidebarMenu>
         </SidebarHeader>
         <SidebarContent role="navigation" aria-label="Workspace">
+          {isMobile && (
+            <SidebarGroup role="group" aria-label="Account" className="drawer-account-actions">
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton isActive={route === '/profile'} render={<a href="#/profile" aria-current={route === '/profile' ? 'page' : undefined} />}>
+                    <UserCircleIcon aria-hidden />Profile
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton type="button" role="switch" aria-checked={dark} onClick={() => changeTheme(!dark)}>
+                    <Moon aria-hidden />Dark mode
+                    <span className="sidebar-theme-switch" aria-hidden />
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton type="button" data-action="sign-out" disabled={signingOut} onClick={handleSignOut}>
+                    <LogOut aria-hidden />{signingOut ? 'Signing out…' : 'Sign out'}
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroup>
+          )}
           <SidebarGroup>
             <SidebarMenu>
               {loading && [0, 1, 2].map(i => <SidebarMenuItem key={i}><SidebarMenuSkeleton showIcon /></SidebarMenuItem>)}
@@ -83,12 +119,12 @@ export function WorkspaceSidebar({ home, route, teacher, hasAccess, loading, cla
                 const active = route === href || route.startsWith(href + '/') || (href === '/classes' && route.startsWith('/students/'))
                 const link = (
                   <SidebarMenuButton tooltip={label} isActive={active} render={<a href={'#' + href} aria-label={label} aria-current={route === href ? 'page' : undefined} />}>
-                    <Icon size={20} />
+                    <Icon size={20} aria-hidden="true" />
                     <span>{label}</span>
                   </SidebarMenuButton>
                 )
                 return href === '/classes' && classes.length > 0 ? (
-                  <Collapsible.Root key={href} defaultOpen render={<SidebarMenuItem />}>
+                  <Collapsible.Root key={href} defaultOpen={!isMobile} render={<SidebarMenuItem />}>
                     {link}
                     <Collapsible.Trigger render={<SidebarMenuAction className="classes-toggle" aria-label="Show or hide class rosters" />}>
                       <DisclosureCaret branch />
@@ -114,16 +150,15 @@ export function WorkspaceSidebar({ home, route, teacher, hasAccess, loading, cla
         </SidebarContent>
         <SidebarFooter>
           {signOutError && <p className="sidebar-account-error" role="alert">{signOutError}</p>}
-          <SidebarMenu>
+          {isMobile ? <div className="flex min-w-0 items-center gap-2 px-2 py-1">{identity}</div> : <SidebarMenu>
             <SidebarMenuItem>
               <Menu.Root>
                 <Menu.Trigger render={<SidebarMenuButton size="lg" tooltip="Account" className="sidebar-account" aria-label={'Account, ' + name} />}>
-                  <Mascot variant={avatar} size={32} />
-                  <div className="sidebar-identity"><span className="truncate font-semibold" title={name}>{name}</span><span className="truncate text-xs text-muted-foreground" title={email}>{email}</span></div>
+                  {identity}
                   <CaretUpDownIcon className="sidebar-account-chevron ml-auto" aria-hidden="true" />
                 </Menu.Trigger>
                 <Menu.Portal>
-                  <Menu.Positioner side={isMobile ? 'top' : 'right'} align="end" sideOffset={8} className="z-50">
+                  <Menu.Positioner side="right" align="end" sideOffset={8} className="z-50">
                     <Menu.Popup className="sidebar-account-menu">
                       <div className="sidebar-account-summary"><strong>{name}</strong><span>{email}</span></div>
                       <Menu.Separator className="sidebar-account-separator" />
@@ -140,7 +175,7 @@ export function WorkspaceSidebar({ home, route, teacher, hasAccess, loading, cla
                 </Menu.Portal>
               </Menu.Root>
             </SidebarMenuItem>
-          </SidebarMenu>
+          </SidebarMenu>}
         </SidebarFooter>
       </div>
       <SidebarRail />

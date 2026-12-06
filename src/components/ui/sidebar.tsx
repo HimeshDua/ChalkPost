@@ -24,6 +24,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { Panel as Icon } from "../icons"
+import { ListIcon } from "@phosphor-icons/react/dist/csr/List"
 
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
@@ -154,6 +155,7 @@ function Sidebar({
   side = "left",
   variant = "sidebar",
   collapsible = "offcanvas",
+  mobileSide = side,
   className,
   children,
   dir,
@@ -162,8 +164,10 @@ function Sidebar({
   side?: "left" | "right"
   variant?: "sidebar" | "floating" | "inset"
   collapsible?: "offcanvas" | "icon" | "none"
+  mobileSide?: "left" | "right" | "bottom"
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
+  const mobilePopupRef = React.useRef<HTMLDivElement>(null)
 
   if (collapsible === "none") {
     return (
@@ -184,21 +188,24 @@ function Sidebar({
     return (
       <Sheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
         <SheetContent
+          ref={mobilePopupRef}
+          tabIndex={-1}
+          initialFocus={(interactionType) => interactionType === "keyboard" ? true : mobilePopupRef.current}
           dir={dir}
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground"
+          className={cn("w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground outline-none", className)}
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
             } as React.CSSProperties
           }
-          side={side}
+          side={mobileSide}
         >
           <SheetHeader className="sr-only">
-            <SheetTitle>Sidebar</SheetTitle>
-            <SheetDescription>Displays the mobile sidebar.</SheetDescription>
+            <SheetTitle>Workspace navigation</SheetTitle>
+            <SheetDescription>Choose a page or manage your account.</SheetDescription>
           </SheetHeader>
           <div className="flex h-full w-full flex-col">{children}</div>
         </SheetContent>
@@ -257,7 +264,7 @@ function SidebarTrigger({
   onClick,
   ...props
 }: React.ComponentProps<typeof Button>) {
-  const { toggleSidebar } = useSidebar()
+  const { toggleSidebar, isMobile, openMobile } = useSidebar()
 
   return (
     <Button
@@ -266,14 +273,16 @@ function SidebarTrigger({
       variant="ghost"
       size="icon-sm"
       className={cn(className)}
+      aria-expanded={isMobile ? openMobile : undefined}
+      aria-haspopup={isMobile ? "dialog" : undefined}
       onClick={(event) => {
         onClick?.(event)
         toggleSidebar()
       }}
       {...props}
     >
-      <Icon size={16} />
-      <span className="sr-only">Toggle Sidebar</span>
+      {isMobile ? <ListIcon size={20} aria-hidden="true" /> : <Icon size={16} />}
+      <span className="sr-only">{isMobile ? 'Open navigation' : 'Toggle Sidebar'}</span>
     </Button>
   )
 }

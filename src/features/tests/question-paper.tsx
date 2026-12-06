@@ -6,6 +6,7 @@ import { questionCsv, questionDocument } from './question-export'
 import { BookOpen } from '../../components/icons'
 import type { Test } from '../../domain/classroom'
 import './question-paper.css'
+import './student-question-paper.css'
 
 export function QuestionPaper({ test, headingId }: { test: Test; headingId: string }) {
   return (
