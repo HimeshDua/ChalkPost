@@ -53,7 +53,17 @@ test('a saved roster never presents missing student assignment history as zero r
   assert.equal(incomplete.type, 'PageState')
   assert.equal(incomplete.props.title, 'Sam')
   assert.match(incomplete.props.description, /Reconnect/)
+  assert.equal(incomplete.props.action.props.href, '#/classes')
   const loaded = OfflineWorkspace({ ...options, loadedStudentRecord: true })
   assert.equal(loaded.type, 'OfflineStudentRecord')
   assert.equal(loaded.props.id, 's')
+})
+
+test('offline student details lead back to the roster without guessing between classes', () => {
+  const classesForStudent = [{ id: 'a' }, { id: 'b' }]
+  const memberships = classesForStudent.map(group => ({ class_id: group.id, role: 'student', user_id: 's' }))
+  const open = classes => OfflineWorkspace({ ...props, teacher: true, route: '/students/s',
+    data: { classes, tests: [], memberships } })
+  assert.equal(open(classesForStudent.slice(0, 1)).props.action.props.href, '#/classes/a')
+  assert.equal(open(classesForStudent).props.action.props.href, '#/classes')
 })

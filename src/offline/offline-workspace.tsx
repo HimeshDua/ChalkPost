@@ -35,8 +35,18 @@ export function OfflineWorkspace({ data, userId, teacher, route, profileSettings
   const group = teacher && data.classes.find(c => route === '/classes/' + c.id)
   if (group) return <OfflineClassDetail group={group} data={data} />
   const member = teacher ? data.memberships.find(m => m.role === 'student' && studentPath(m.user_id) === route) : undefined
-  if (member && !loadedStudentRecord) return <PageState pose="wait" title={member.display_name || 'Student'}
-    description="This classroom overview only includes the roster. Reconnect to see this student’s results." action={back} />
+  if (member && !loadedStudentRecord) {
+    const rosterIds = new Set(data.memberships
+      .filter(m => m.role === 'student' && m.user_id === member.user_id)
+      .map(m => m.class_id))
+    const rosters = data.classes.filter(c => rosterIds.has(c.id))
+    const group = rosters.length === 1 ? rosters[0] : undefined
+    return <PageState pose="wait" title={member.display_name || 'Student'}
+      description="Reconnect to see this student’s results. Their name is still available in the saved roster."
+      action={group
+        ? <ActionLink href={'#/classes/' + group.id}>Back to class</ActionLink>
+        : <ActionLink href="#/classes">Back to classes</ActionLink>} />
+  }
   if (member || (!teacher && route === '/my-progress')) {
     return <OfflineStudentRecord data={data} id={member?.user_id ?? userId} teacher={teacher} />
   }
