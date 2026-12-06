@@ -32,6 +32,22 @@
     inset: -6px 0;
   }
 
+  @container teacher-console (max-width: 38rem) {
+    .tc-review-page .tc-test-actions { align-items: center; gap: 8px; min-height: 44px; }
+    .tc-review-page .tc-test-actions > button {
+      position: relative;
+      width: 36px;
+      min-width: 36px;
+      height: 32px;
+      min-height: 32px;
+      padding: 0;
+    }
+    .tc-review-page .tc-test-actions > button::after {
+      content: '';
+      position: absolute;
+      inset: -6px -4px;
+    }
+  }
   .student-detail .question-paper > p { padding-inline: 16px; }
 
   .student-detail .question-paper > ol {
