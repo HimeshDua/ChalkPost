@@ -46,7 +46,7 @@ export function QuestionBank({ tests, subject, existing, remaining, disabled, on
           value={query}
           onChange={event => setQuery(event.target.value)}
         />
-        <div className="grid min-w-0 gap-4">
+        <div className="grid min-w-0 gap-4 [&>[data-slot=field]]:items-start [&_[role=checkbox]]:mt-1">
           {matches.length ? matches.map(item => {
             const question = readQuestion(item.text)
             return (

@@ -4,6 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#ffffff" />
+    <meta name="application-name" content="ChalkPost" />
+    <meta name="description" content="Create classroom tests, share question papers, review marks and track student progress with ChalkPost." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ChalkPost" />
+    <meta property="og:title" content="ChalkPost · Classroom tests and marks" />
+    <meta property="og:description" content="Write tests, assign them to your class and follow each student's progress." />
+    <meta name="twitter:card" content="summary" />
     <script>
       let dark = matchMedia('(prefers-color-scheme: dark)').matches
       try {
@@ -14,10 +21,10 @@
       document.documentElement.dataset.mode = dark ? 'dark' : 'light'
       document.querySelector('meta[name="theme-color"]').content = dark ? '#171717' : '#ffffff'
     </script>
-    <link rel="icon" type="image/png" sizes="32x32" href="/dot/icon-32.png" />
+    <link id="app-favicon" rel="icon" type="image/png" sizes="32x32" href="/dot/icon-32.png" />
     <link rel="apple-touch-icon" href="/dot/icon-180.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <title>ChalkPost</title>
+    <title>ChalkPost · Classroom tests and marks</title>
   </head>
   <body>
     <div id="root"></div>

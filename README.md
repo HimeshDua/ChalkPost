@@ -1,6 +1,10 @@
-# ChalkPost
+<p align="center"><img src="public/dot/icon-192.png" width="80" height="80" alt="" /></p>
 
-ChalkPost is a mobile-friendly classroom app for writing tests, sharing question papers and reviewing marks. Teachers can run the full workflow without an AI account.
+<h1 align="center">ChalkPost</h1>
+
+<p align="center">Classroom tests, marks and student progress.</p>
+
+<p align="center"><a href="#run-locally">Run locally</a> · <a href="#classroom-workflow">Classroom workflow</a> · <a href="#contributor-skills">Contributor skills</a></p>
 
 ## Classroom workflow
 

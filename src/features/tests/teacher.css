@@ -317,6 +317,9 @@
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
+.tc-editor-page > .cp-notice {
+  margin-block-end: 12px;
+}
 .tc-editor-main {
   display: grid;
   min-width: 0;

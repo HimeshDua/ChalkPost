@@ -12,6 +12,7 @@ import type { Backend } from '../data/backend'
 import { ProfilePage } from '../features/accounts/profile'
 import { Notice } from '../components/classroom'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '../components/ui/sidebar'
+import { avatarKeys } from '../domain/avatar'
 import { WorkspaceSidebar } from './workspace-sidebar'
 import { TooltipProvider } from '../components/ui/tooltip'
 
@@ -94,6 +95,20 @@ function Workspace({ client, userId, email }: { client: Backend; userId: string;
   const own = data?.memberships.filter((member) => member.user_id === userId) ?? []
   const teacher = own.some((member) => member.role === 'teacher')
   const profile = data?.profiles.find((item) => item.user_id === userId)
+  const avatar = profile?.avatar_key
+  useEffect(() => {
+    const icon = document.querySelector<HTMLLinkElement>('#app-favicon')
+    if (!icon || !avatar || avatar === 'dot' || !avatarKeys.some(key => key === avatar)) return
+    icon.href = '/avatars/' + avatar + '.svg'
+    icon.type = 'image/svg+xml'
+    icon.sizes.value = 'any'
+    return () => {
+      icon.href = '/dot/icon-32.png'
+      icon.type = 'image/png'
+      icon.sizes.value = '32x32'
+    }
+  }, [avatar])
+
   const name = profile?.display_name ?? own[0]?.display_name ?? email
   const home = teacher ? '/tests' : '/my-tests'
   const route = path === '' || path === '/' ? home : path
@@ -124,7 +139,9 @@ function Workspace({ client, userId, email }: { client: Backend; userId: string;
 
   const pageTitle = currentPage?.label ?? (!data ? section : own.length ? 'Page unavailable' : 'Class access pending')
   useEffect(() => {
+    const originalTitle = document.title
     document.title = `${pageTitle} · ChalkPost`
+    return () => { document.title = originalTitle }
   }, [pageTitle])
 
   return (
