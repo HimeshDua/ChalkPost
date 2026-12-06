@@ -10,6 +10,7 @@ import type { Backend } from '../../data/backend'
 import { Button } from '../../components/ui/button'
 import { Skeleton } from '../../components/ui/skeleton'
 import { SelectField } from '../../components/classroom'
+import { feedbackForAction } from '../../lib/haptics'
 import { invoke, names, provider, readGenerationStatus, type Provider } from './api'
 import { ProviderLogo } from './provider-logo'
 import './answer-key.css'
@@ -69,8 +70,9 @@ export function AnswerKey({ client, testId, questions: initialQuestions }: { cli
   const selected = !complete && answers.length ? savedProvider : model
   const available = selected && choices.includes(selected)
 
-  async function run() {
+  async function run(origin: HTMLButtonElement) {
     if (active.current || restoring || restoreError || (!pendingSave && (!selected || !available || checking))) return
+    const feedback = feedbackForAction(origin)
     const controller = new AbortController()
     active.current = controller
     const signal = controller.signal
@@ -100,6 +102,7 @@ export function AnswerKey({ client, testId, questions: initialQuestions }: { cli
     try {
       if (pendingSave) {
         await persist(pendingSave.answers, pendingSave.provider)
+        if (!signal.aborted) feedback('success')
         return
       }
       if (!selected) return
@@ -119,8 +122,12 @@ export function AnswerKey({ client, testId, questions: initialQuestions }: { cli
         if (!complete || next.length === questions.length) await persist([...next], selected)
         if (signal.aborted) return
       }
+      if (!signal.aborted) feedback('success')
     } catch (cause) {
-      if (!signal.aborted) setError(cause instanceof Error ? cause.message : 'Could not save the answer key. Try again.')
+      if (!signal.aborted) {
+        setError(cause instanceof Error ? cause.message : 'Could not save the answer key. Try again.')
+        feedback('error')
+      }
     } finally {
       active.current = null
       setBusy(false)
@@ -162,7 +169,7 @@ export function AnswerKey({ client, testId, questions: initialQuestions }: { cli
               value={selected ?? ''} isDisabled={busy || !!pendingSave || (!!answers.length && !complete)}
               onChange={id => setModel(provider.parse(id))} />}
             {!restoreError && (pendingSave || selected) && <Button type="button" size="sm" variant={complete || busy ? 'outline' : 'default'}
-              disabled={!pendingSave && !available} onClick={busy ? () => active.current?.abort() : run}>
+              disabled={!pendingSave && !available} onClick={busy ? () => active.current?.abort() : event => run(event.currentTarget)}>
               {busy ? <CircleNotchIcon aria-hidden className="motion-safe:animate-spin" /> : <SparkleIcon aria-hidden />}
               {busy ? 'Stop' : pendingSave ? 'Retry saving' : complete ? 'Recheck with AI' : answers.length ? 'Continue generating' : 'Generate answers'}
             </Button>}

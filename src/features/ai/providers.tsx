@@ -9,6 +9,7 @@ import { ProviderLogo } from './provider-logo'
 import { useWorkspaceToast } from '../../components/workspace-notifications'
 import { useEffect, useRef, useState } from 'react'
 import { useOnReturn } from '../../hooks/use-on-return'
+import { feedbackForAction } from '../../lib/haptics'
 import { LoadingRegion, LoadingRows } from '../../components/loading-layout'
 import { PageState } from '../../components/page-state'
 import type { Backend } from '../../data/backend'
@@ -37,6 +38,7 @@ const catalog = settings.extend({
   models: z.array(z.string().min(1)).min(1),
   modelInfo: z.array(modelInfoSchema).default([]),
 })
+type ActionFeedback = ReturnType<typeof feedbackForAction>
 type Catalog = Pick<z.infer<typeof catalog>, 'models' | 'modelInfo'>
 type KeyAction = { action: 'save'; key?: string; model: string } | { action: 'remove' }
 const links = {
@@ -74,7 +76,7 @@ export function Providers({ client }: { client: Backend }) {
   useOnReturn(() => {
     if (!busy && !loading) retry((value) => value + 1)
   })
-  async function update(id: Provider, action: KeyAction) {
+  async function update(id: Provider, action: KeyAction, feedback: ActionFeedback) {
     if (busy) return
     setBusy(true)
     const signal = active.current?.signal
@@ -96,6 +98,7 @@ export function Providers({ client }: { client: Backend }) {
         names[id] + (action.action === 'remove' ? ' key removed.' : ' model verified and saved.'),
         { id: 'provider-save-error' },
       )
+      feedback('success')
     } finally {
       if (!signal?.aborted) setBusy(false)
     }
@@ -185,7 +188,7 @@ function ProviderRow({
   shared: boolean
   selected?: string
   busy: boolean
-  update: (id: Provider, action: KeyAction) => Promise<void>
+  update: (id: Provider, action: KeyAction, feedback: ActionFeedback) => Promise<void>
   loadModels: (id: Provider, key?: string) => Promise<Catalog>
 }) {
   const [mode, setMode] = useState<'edit' | 'models' | 'remove'>()
@@ -250,7 +253,10 @@ function ProviderRow({
     setKeyError('')
     setError('')
   }
-  async function discover(candidate?: string) {
+  async function discover(
+    feedback: ActionFeedback,
+    { candidate, confirmLoaded = false }: { candidate?: string; confirmLoaded?: boolean } = {},
+  ) {
     if (busy) return
     const version = ++request.current
     setLoading(true)
@@ -264,20 +270,22 @@ function ProviderRow({
       setModelInfo(available.modelInfo)
       setModel(preferredModel(available.models, available.modelInfo, model, selected))
       setVerified(!candidate)
+      if (confirmLoaded) feedback('success')
     } catch (cause) {
       if (mounted.current && version === request.current) {
         setError(cause instanceof Error ? cause.message : 'Could not load models. Try again.')
+        feedback('error')
       }
     } finally {
       if (mounted.current && version === request.current) setLoading(false)
     }
   }
-  async function submit(action: KeyAction) {
+  async function submit(action: KeyAction, feedback: ActionFeedback) {
     if (busy) return
     setSaving(true)
     setError('')
     try {
-      await update(id, action)
+      await update(id, action, feedback)
       if (!mounted.current) return
       setVerified(action.action !== 'remove')
       close()
@@ -288,18 +296,20 @@ function ProviderRow({
       setError(
         cause instanceof Error ? cause.message : 'Could not contact the provider. Try again.',
       )
+      feedback('error')
     } finally {
       if (mounted.current) setSaving(false)
     }
   }
-  function discoverKey() {
+  function discoverKey(feedback: ActionFeedback) {
     const parsed = keySchema.safeParse(apiKey)
     if (!parsed.success) {
       setKeyError(parsed.error.issues[0].message)
+      feedback('error')
       input.current?.focus()
       return
     }
-    void discover(parsed.data)
+    void discover(feedback, { candidate: parsed.data, confirmLoaded: true })
   }
   return (
     <section
@@ -355,7 +365,7 @@ function ProviderRow({
               onClick={(event) => {
                 returnLabel.current = event.currentTarget.getAttribute('aria-label') ?? ''
                 setMode('models')
-                void discover()
+                void discover(feedbackForAction(section.current))
               }}
             >
               <span className="truncate">{selected || 'Choose model'}</span>
@@ -417,24 +427,27 @@ function ProviderRow({
           className="mt-3 min-w-0 sm:pl-[42px]"
           onSubmit={(event) => {
             event.preventDefault()
+            if (busy) return
+            const feedback = feedbackForAction(section.current)
             if (mode === 'remove') {
-              void submit({ action: 'remove' })
+              void submit({ action: 'remove' }, feedback)
               return
             }
             if (!models.length) {
-              if (mode === 'edit') discoverKey()
-              else void discover()
+              if (mode === 'edit') discoverKey(feedback)
+              else void discover(feedback, { confirmLoaded: true })
               return
             }
             if (!model || !models.includes(model)) {
               setError('Choose an available model.')
+              feedback('error')
               return
             }
             void submit({
               action: 'save',
               model,
               ...(mode === 'edit' ? { key: apiKey.trim() } : {}),
-            })
+            }, feedback)
           }}
         >
           <FieldGroup>

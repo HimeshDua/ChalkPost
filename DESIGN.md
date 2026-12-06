@@ -29,3 +29,7 @@ Render pages, forms and results in their final position. Avoid entrance slides a
 ## Copy
 
 Use classroom terms. Remove repeated instructions, generic introductions and decorative icons that add no information. Keep useful empty states, errors and recovery actions.
+
+### Vibration on phones
+
+Keep navigation, ordinary taps, typing, blur validation and background updates quiet. Give one short pulse for a confirmed, deliberate action and two short pulses for a blocked submit or a failed action. Keep inline errors and visible confirmations available with vibration off. Bind async feedback to the form or dialog that started the action. A batch gets one outcome, even if several rows or fields fail. Respect the device preference, Reduce motion and background visibility. Profile includes a Test vibration control.

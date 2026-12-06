@@ -1,4 +1,4 @@
-import { outcomeFeedback } from '../../lib/haptics'
+import { feedbackForAction, outcomeFeedback } from '../../lib/haptics'
 import { WorkspaceHeading } from '../../components/workspace-heading'
 import { Tabs } from '@base-ui/react/tabs'
 import { Chip, GradeChip } from '../../components/ui/chip'
@@ -133,30 +133,26 @@ function ReviewRow({
     const following = index < 0 ? [] : inputs.slice(index + 1).map(input => input.id)
     const trigger = document.activeElement
     const route = window.location.hash
-    const origin = document.getElementById('review-row-' + assignment.student_id)
-    function markOutcome(result: 'success' | 'error') {
-      if (kind === 'marks' && window.location.hash === route && origin?.isConnected &&
-        !origin.closest('[hidden]') && origin.checkVisibility?.() !== false) outcomeFeedback(result)
-    }
+    const feedback = feedbackForAction(document.getElementById('review-row-' + assignment.student_id))
     let saved = false
     try {
       await action()
       saved = true
-      markOutcome('success')
       toast.success(kind === 'absence' ? 'Attendance updated.' : 'Marks saved.', { id: notification })
-      await refresh()
+      if (kind === 'marks') feedback('success')
+      await refresh().catch(() => false)
     } catch (cause) {
-      if (!saved) markOutcome('error')
       toast.error(
         needsAssignmentRefresh(cause) ? 'This student’s marks changed. Review the latest details.' : kind === 'absence' ? 'Attendance wasn’t updated. Try again.' : 'Marks weren’t saved. Try again.',
         { id: notification },
       )
+      feedback('error')
       if (needsAssignmentRefresh(cause)) {
         if (kind === 'marks' && typeof cause === 'object' && cause && 'code' in cause && cause.code === '40001') {
           setOutdatedAt(submittedAt)
         }
         reportConflict(errorMessage(cause))
-        await refresh()
+        await refresh().catch(() => false)
       } else setError(errorMessage(cause))
     } finally {
       setBusy(null)
@@ -180,6 +176,7 @@ function ReviewRow({
     if (busy || outdated) return
     if (rejectedEdit || !parsed.success) {
       if (!rejectedEdit) updateEdit({ validation: parsed.message })
+      outcomeFeedback('error')
       document.getElementById('marks-' + assignment.student_id)?.focus()
       return
     }

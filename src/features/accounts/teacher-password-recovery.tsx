@@ -9,6 +9,7 @@ import { Spinner } from '../../components/ui/spinner'
 import { errorMessage, type Backend } from '../../data/backend'
 import { finishTeacherRecovery } from '../../data/teacher-recovery'
 import { collectFieldErrors, type FieldErrors } from '../../lib/field-errors'
+import { feedbackForAction } from '../../lib/haptics'
 import { PasswordFields } from './password-fields'
 import { passwordResetSchema, signInSchema } from './validation'
 
@@ -41,6 +42,7 @@ export function TeacherPasswordRecovery({ client, onBack }: { client: Backend; o
     event.preventDefault()
     if (pending.current || step.kind === 'complete') return
     const form = event.currentTarget
+    const feedback = feedbackForAction(form)
     const values = new FormData(form)
     clear()
     if (step.kind === 'email') {
@@ -48,6 +50,7 @@ export function TeacherPasswordRecovery({ client, onBack }: { client: Backend; o
       if (!parsed.success) {
         setErrors({ email: parsed.error.issues[0]?.message })
         form.querySelector<HTMLInputElement>('[name="email"]')?.focus()
+        feedback('error')
         return
       }
       pending.current = true
@@ -57,15 +60,18 @@ export function TeacherPasswordRecovery({ client, onBack }: { client: Backend; o
         const { error } = await client.auth.resetPasswordForEmail(parsed.data)
         if (error?.status === 429) {
           setMessage('Too many requests. Wait a few minutes and try again.')
+          feedback('error')
           return
         }
         if (error && (!navigator.onLine || error.status === 0 || (error.status ?? 0) >= 500)) {
           setMessage('Could not connect. Check your connection and try again.')
+          feedback('error')
           return
         }
         setStep({ kind: 'code', email: parsed.data })
       } catch {
         setMessage('Could not connect. Check your connection and try again.')
+        feedback('error')
       } finally {
         pending.current = false
         setBusy(false)
@@ -78,6 +84,7 @@ export function TeacherPasswordRecovery({ client, onBack }: { client: Backend; o
       setErrors(issues)
       const invalid = Array.from(form.querySelectorAll<HTMLInputElement>('input')).find(input => issues[input.name] && input.type !== 'hidden')
       invalid?.focus()
+      feedback('error')
       return
     }
     pending.current = true
@@ -87,9 +94,11 @@ export function TeacherPasswordRecovery({ client, onBack }: { client: Backend; o
         email: step.email, token: parsed.data.token, password: parsed.data.password,
       })
       form.reset()
+      feedback('success')
       setStep({ kind: 'complete' })
     } catch (cause) {
       setMessage(errorMessage(cause))
+      feedback('error')
     } finally {
       pending.current = false
       setBusy(false)
