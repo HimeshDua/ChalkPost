@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import { feedbackForAction, hapticsEnabled, outcomeFeedback, setHapticsEnabled } from '../src/lib/haptics.ts'
+import { feedbackForAction, hapticsEnabled, outcomeFeedback, setHapticsEnabled, subscribeHaptics } from '../src/lib/haptics.ts'
 
 function global(t, name, value) {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, name)
@@ -116,4 +116,25 @@ test('denied storage keeps the preference for this session', t => {
   assert.equal(outcomeFeedback('success'), 'disabled')
   window.localStorage = store
   setHapticsEnabled(true)
+})
+
+test('settings follow this tab and other tabs without vibrating', t => {
+  const vibrate = t.mock.fn()
+  browser(t, { vibrate })
+  const events = new EventTarget()
+  window.addEventListener = events.addEventListener.bind(events)
+  window.removeEventListener = events.removeEventListener.bind(events)
+  const states = []
+  const stop = subscribeHaptics(() => states.push(hapticsEnabled()))
+  setHapticsEnabled(false)
+  const changed = key => events.dispatchEvent(Object.assign(new Event('storage'), {key}))
+  changed('unrelated-key')
+  window.localStorage.setItem('chalkpost:haptics', 'on')
+  changed('chalkpost:haptics')
+  changed(null)
+  stop()
+  setHapticsEnabled(false)
+  changed(null)
+  assert.deepEqual(states, [false, true, true])
+  assert.equal(vibrate.mock.callCount(), 0)
 })

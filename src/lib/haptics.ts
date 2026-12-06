@@ -1,6 +1,19 @@
 type Outcome = 'success' | 'error'
 const preferenceKey = 'chalkpost:haptics'
 let sessionPreference: boolean | undefined
+const preferenceListeners = new Set<() => void>()
+
+export function subscribeHaptics(listener: () => void) {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === preferenceKey || event.key === null) listener()
+  }
+  preferenceListeners.add(listener)
+  window.addEventListener('storage', onStorage)
+  return () => {
+    preferenceListeners.delete(listener)
+    window.removeEventListener('storage', onStorage)
+  }
+}
 
 export function hapticsEnabled(): boolean {
   if (sessionPreference !== undefined) return sessionPreference
@@ -15,6 +28,8 @@ export function setHapticsEnabled(enabled: boolean): boolean {
   } catch {
     sessionPreference = enabled
     return false
+  } finally {
+    for (const notify of preferenceListeners) notify()
   }
 }
 
