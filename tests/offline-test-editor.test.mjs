@@ -60,12 +60,14 @@ function harness({ offline = false, draftRequest, publishRequest, existing = fal
       publishTest: async (...args) => { calls.push('publishTest'); return publishRequest?.(...args) },
       errorMessage: error => error.message,
     },
+    '../../lib/haptics': { outcomeFeedback: outcome => calls.push('pulse:' + outcome) },
     './batch-assignment': { runBatchAssignment },
     './test-link': { teacherTestPath: () => '/tests/saved' },
   }
   const imports = new Proxy(specific, { get: (target, path) => target[path] ?? new Proxy({}, { get: (_target, name) => String(name) }) })
   class SubmitEvent { constructor(submitter) { this.submitter = submitter } }
   class HTMLButtonElement { constructor(value) { this.value = value } }
+  const form = { isConnected: true }
   const window = { location: { hash: '#/tests/new' } }
   const Editor = vm.runInNewContext(executable + '\nTestEditor', {
     imports, window, SubmitEvent, HTMLButtonElement,
@@ -92,11 +94,11 @@ function harness({ offline = false, draftRequest, publishRequest, existing = fal
   }
   render()
   return {
-    calls, recovery, notices, render, nodes: () => nodes(tree), window,
+    form, calls, recovery, notices, render, nodes: () => nodes(tree), window,
     effects: () => effects.forEach(effect => { const cleanup = effect(); if (typeof cleanup === 'function') cleanups.push(cleanup) }),
     unmount: () => cleanups.forEach(cleanup => cleanup()),
     field: id => nodes(tree).find(node => node.props.id === id),
-    submit: (value = 'draft') => nodes(tree).find(node => node.type === 'form').props.onSubmit({ preventDefault() {}, nativeEvent: new SubmitEvent(new HTMLButtonElement(value)) }),
+    submit: (value = 'draft') => nodes(tree).find(node => node.type === 'form').props.onSubmit({ currentTarget: form, preventDefault() {}, nativeEvent: new SubmitEvent(new HTMLButtonElement(value)) }),
   }
 }
 
@@ -175,7 +177,7 @@ test('online save and publish preserve their existing network flow', async () =>
     const editor = harness()
     await editor.submit(action)
     assert.deepEqual(editor.calls, action === 'publish'
-      ? ['saveDraft', 'publishTest', 'clearRecovery', 'clearRecovery', 'refresh']
+      ? ['saveDraft', 'publishTest', 'clearRecovery', 'clearRecovery', 'pulse:success', 'refresh']
       : ['saveDraft', 'clearRecovery', 'clearRecovery', 'refresh'])
   }
 })
@@ -202,7 +204,32 @@ test('selected batches receive identical content, separate drafts, and their who
   editor.render()
   await editor.submit('publish')
   assert.deepEqual(saves, [[null,'a','Shared paper',null], [null,'c','Shared paper',null]])
+  assert.deepEqual(editor.calls.filter(call => call.startsWith('pulse:')), ['pulse:success'])
   assert.deepEqual(publications, [['test-a',null,'a',3], ['test-c',null,'c',3]])
+})
+
+test('a completed publish cannot pulse after the originating form is removed', async () => {
+  const started = Promise.withResolvers()
+  const result = Promise.withResolvers()
+  const editor = harness({ publishRequest: () => { started.resolve(); return result.promise } })
+  const request = editor.submit('publish')
+  await started.promise
+  editor.form.isConnected = false
+  result.resolve()
+  await request
+  assert.deepEqual(editor.calls.filter(call => call.startsWith('pulse:')), [])
+})
+
+test('partial assignment and rejected publication stay quiet', async () => {
+  for (const multiple of [false, true]) {
+    const editor = harness({ publishRequest: async (_client, _id, _recipients, draft) => {
+      if (!multiple || draft.class_id === 'b') throw new Error('Could not assign')
+    } })
+    if (multiple) chooseBatches(editor, ['a', 'b'])
+    await editor.submit('publish')
+    assert.equal(editor.calls.includes('publishTest'), true)
+    assert.deepEqual(editor.calls.filter(call => call.startsWith('pulse:')), [])
+  }
 })
 
 test('failed batch submit stops and cannot repeat earlier writes', async () => {

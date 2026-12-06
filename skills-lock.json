@@ -32,6 +32,13 @@
       "source": "jakubkrehel/skills",
       "sourceType": "github"
     },
+    "find-haptic-opportunities": {
+      "commit": "048672b7f68a9f94cdf5e42ca5c4bf0d9f3ad862",
+      "computedHash": "d3b84bcf2a10fd4f1b6a923f0c67ad839a01f847dbfbb0243b39cd0cc6213090",
+      "skillPath": "skills/find-haptic-opportunities/SKILL.md",
+      "source": "glpecile/skills",
+      "sourceType": "github"
+    },
     "shadcn": {
       "commit": "28ec0d7ad085fac9a03605318684cc8faa29917b",
       "computedHash": "4dee4ec2edcaf15a52f1a9288e35695376dfebc601a942277a96fa4eb40f1ef9",
@@ -39,6 +46,11 @@
       "skillPath": "skills/shadcn/SKILL.md",
       "source": "shadcn-ui/ui",
       "sourceType": "github"
+    },
+    "web-haptics": {
+      "computedHash": "4505ee6a155f09af4e72b8e125a3854ad6516d3d1339da7802afec381c10a4e1",
+      "source": "./.agents/skills/web-haptics",
+      "sourceType": "local"
     }
   },
   "version": 2
