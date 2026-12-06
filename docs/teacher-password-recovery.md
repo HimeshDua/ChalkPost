@@ -13,3 +13,7 @@ Eligibility comes from a current teacher membership in at least one class. Stude
 5. Verify both hooks are enabled on the production project and point to these handlers. Do not enable the frontend flag if either check fails. Set `VITE_TEACHER_EMAIL_RECOVERY=true` before building the PWA or packaging Android. This shows the recovery entry point. The two server hooks enforce the permission. Existing APK installations require an updated build.
 
 Keep codes, passwords and email payloads out of logs. If delivery stops, keep the access checks enabled while restoring the sender. Disabling the Auth hooks removes their protection for direct API requests as well.
+
+## Checking Gmail recovery
+
+The signed hook checks membership before scheduling Gmail delivery with EdgeRuntime.waitUntil. Auth can then save the code within its five-second limit. Check recovery_sent_at and the separate Recovery SMTP accepted log, then confirm inbox receipt. HTTP success alone does not prove delivery. The worker retries transient failures once using the same code. Background delivery is best effort. A worker shutdown can interrupt it, and an ambiguous SMTP response can cause a duplicate. If delivery fails, request a fresh code after the rate limit resets.

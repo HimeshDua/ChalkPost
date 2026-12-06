@@ -3,7 +3,7 @@ import { deliverEmail, hookError, type Message } from './delivery.ts'
 
 const bodyLimit = 256 * 1024
 
-export async function handle(request: Request, env: (name: string) => string | undefined, fetcher = fetch, sendSmtp?: (message: Message, user: string, password: string, hookId: string) => Promise<void>) {
+export async function handle(request: Request, env: (name: string) => string | undefined, fetcher = fetch, sendSmtp?: (message: Message, user: string, password: string, hookId: string, recovery: boolean) => Promise<void>) {
   if (request.method !== 'POST') return hookError(405, 'Use POST for Auth email hooks.')
   const secret = env('SEND_EMAIL_HOOK_SECRET')
   let webhook: Webhook
