@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button, buttonVariants } from '../components/ui/button'
+import { PageState } from '../components/page-state'
+import { SubjectIcon } from '../components/subject-icon'
 import { DisclosureCaret } from '../components/disclosure-caret'
 import { offlineClassroomEnabled } from './classroom-cache'
 import { listOfflineLibrary, offlineLibraryTTL, removeOfflineLibrarySource, saveOfflineLibrarySource, type OfflineLibrarySource } from './library-files'
@@ -91,37 +93,39 @@ export function SaveOfflineSource({ userId, source, loadContent }: { userId: str
 
 export function OfflineLibrary({ userId }: { userId: string }) {
   const { result, refresh } = useCopies(userId)
-  const heading = useRef<HTMLHeadingElement>(null)
+  const region = useRef<HTMLElement>(null)
   const [message, setMessage] = useState('')
   const [failed, setFailed] = useState(false)
-  return <section className="grid min-w-0 gap-5">
-    <div className="space-y-2">
-      <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold tracking-tight">Offline library</h1>
-      <p className="max-w-prose text-muted-foreground">Read copies you saved on this device. They may be out of date and expire after seven days. Reconnect to edit sources or save new copies.</p>
-    </div>
-    {!result.ok && <p role="status" className="wrap-anywhere">{result.message}</p>}
-    {result.ok && !result.files.length && <p className="text-muted-foreground">No sources saved for offline reading. When online, open a saved source and choose Save for offline.</p>}
+  return <section ref={region} tabIndex={-1} aria-label="Offline library" className="grid min-w-0 gap-5">
+    {!result.files.length ? <PageState pose="search" alert={!result.ok}
+      title={result.ok ? 'No saved sources' : 'Couldn’t open saved sources'}
+      description={result.ok ? 'When you’re online, open a source and choose Save for offline to read it here.' : result.message}
+    /> : <div className="space-y-2">
+      <h1 className="text-2xl font-semibold tracking-tight">Saved on this device</h1>
+      <p className="max-w-prose text-muted-foreground">Copies expire after seven days. Reconnect to update them.</p>
+    </div>}
     {message && <p role={failed ? 'alert' : 'status'} className="wrap-anywhere">{message}</p>}
-    <div className="min-w-0 divide-y border-y">{result.files.map(file => <article key={file.id} className="min-w-0 py-4">
+    {result.files.length > 0 && <div className="min-w-0 divide-y rounded-xl border px-4">{result.files.map(file => <article key={file.id} className="min-w-0 py-1">
       <details className="min-w-0">
         <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 py-2 wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-4">
-          <span className="min-w-0">
+          <SubjectIcon subject={file.subject} size={26} className="shrink-0" />
+          <span className="min-w-0 flex-1">
             <span className="font-medium">{file.title}</span>
-            <span className="ms-2 text-sm text-muted-foreground">{file.subject}</span>
+            <span className="block text-sm text-muted-foreground">{file.subject}</span>
           </span>
           <DisclosureCaret />
         </summary>
         <p className="mt-2 text-sm text-muted-foreground">Saved {new Date(file.savedAt).toLocaleDateString()}</p>
         <div className="my-4 max-w-prose whitespace-pre-wrap text-base leading-relaxed wrap-anywhere" dir="auto">{file.content}</div>
+        <Button type="button" variant="ghost" className="mt-2 min-h-11" aria-label={'Remove offline copy of ' + file.title} onClick={() => {
+          const outcome = removeOfflineLibrarySource(userId, file.id)
+          setFailed(!outcome.ok)
+          setMessage(outcome.ok ? 'Offline copy removed.' : outcome.message)
+          refresh()
+          announceChange()
+          if (outcome.ok) requestAnimationFrame(() => region.current?.focus())
+        }}>Remove offline copy</Button>
       </details>
-      <Button type="button" variant="ghost" className="mt-2 min-h-11" aria-label={'Remove offline copy of ' + file.title} onClick={() => {
-        const outcome = removeOfflineLibrarySource(userId, file.id)
-        setFailed(!outcome.ok)
-        setMessage(outcome.ok ? 'Offline copy removed.' : outcome.message)
-        refresh()
-        announceChange()
-        if (outcome.ok) requestAnimationFrame(() => heading.current?.focus())
-      }}>Remove offline copy</Button>
-    </article>)}</div>
+    </article>)}</div>}
   </section>
 }
