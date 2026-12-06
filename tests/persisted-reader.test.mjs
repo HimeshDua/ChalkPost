@@ -10,9 +10,9 @@ const snapshotKey = 'chalkpost:offline:v1:me:snapshot'
 const enabledKey = 'chalkpost:offline:v1:me:enabled'
 let values
 let reads
-function session(userId = 'me', issuer = project + '/auth/v1') {
+function session(userId = 'me', issuer = project + '/auth/v1', app_metadata = {}) {
   const expires_at = Math.floor(Date.now() / 1000) - 60
-  const claims = Buffer.from(JSON.stringify({ sub: userId, iss: issuer, role: 'authenticated', exp: expires_at })).toString('base64url')
+  const claims = Buffer.from(JSON.stringify({ sub: userId, iss: issuer, role: 'authenticated', app_metadata, exp: expires_at })).toString('base64url')
   return { user: { id: userId }, access_token: `header.${claims}.signature`, refresh_token: 'persisted-refresh', token_type: 'bearer', expires_at }
 }
 function snapshot() {
@@ -77,4 +77,15 @@ test('unavailable storage and missing configuration are recoverable', () => {
   assert.equal(readPersistedClassroom(project, origin), null)
   assert.equal(readPersistedClassroom(undefined, origin), null)
   assert.equal(readPersistedClassroom(project, ''), null)
+})
+
+test('a super admin session never restores an older classroom copy', () => {
+  for (const stored of [
+    session('me', project + '/auth/v1', { chalkpost_role: 'super_admin' }),
+    { ...session(), user: { id: 'me', app_metadata: { chalkpost_role: 'super_admin' } } },
+  ]) {
+    values.set(authKey, JSON.stringify(stored))
+    assert.equal(readPersistedClassroom(project, origin), null)
+  }
+  assert.ok(!reads.includes(snapshotKey))
 })

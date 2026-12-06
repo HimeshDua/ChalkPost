@@ -11,7 +11,8 @@ const executable = transformed
   .replace(/export function OfflineWorkspace/, 'function OfflineWorkspace')
   .replace(/export\s*\{\s*OfflineWorkspace\s*\};?/, '')
 const jsx = (type, props) => ({ type, props: props ?? {} })
-const imports = new Proxy({ 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' } }, {
+const imports = new Proxy({ 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' },
+  '../features/classes/student-record': { studentPath: id => '/students/' + id } }, {
   get: (values, name) => values[name] ?? new Proxy({}, { get: (_, component) => component }),
 })
 const OfflineWorkspace = vm.runInNewContext(executable + '\nOfflineWorkspace', { imports })
@@ -42,4 +43,17 @@ test('classes use the normal directory with offline headings', () => {
   assert.equal(page.type, 'Classes')
   assert.equal(page.props.offline, true)
   assert.equal('client' in page.props, false)
+})
+
+test('a saved roster never presents missing student assignment history as zero results', () => {
+  const options = { ...props, teacher: true, route: '/students/s', data: {
+    classes: [], tests: [], memberships: [{ role: 'student', user_id: 's', display_name: 'Sam' }],
+  } }
+  const incomplete = OfflineWorkspace(options)
+  assert.equal(incomplete.type, 'PageState')
+  assert.equal(incomplete.props.title, 'Sam')
+  assert.match(incomplete.props.description, /Reconnect/)
+  const loaded = OfflineWorkspace({ ...options, loadedStudentRecord: true })
+  assert.equal(loaded.type, 'OfflineStudentRecord')
+  assert.equal(loaded.props.id, 's')
 })

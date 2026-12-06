@@ -1,3 +1,4 @@
+import { useSavedClassroom } from './use-saved-classroom'
 import { getShellStatus, subscribeShellStatus } from './shell-status'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import { Separator } from '../components/ui/separator'
@@ -20,6 +21,7 @@ function AccountOfflineSettings({ userId, data }: { userId: string; data?: Class
   const [showDetails, setShowDetails] = useState(false)
   const subscribe = useCallback((notify: () => void) => subscribeOfflineClassroom(userId, notify), [userId])
   const enabled = useSyncExternalStore(subscribe, () => offlineClassroomEnabled(userId), () => false)
+  const savedClassroom = useSavedClassroom(userId, enabled)
   const shell = useSyncExternalStore(subscribeShellStatus, getShellStatus)
   const hasClass = data?.memberships.some(member => member.user_id === userId) ?? false
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
@@ -49,7 +51,8 @@ function AccountOfflineSettings({ userId, data }: { userId: string; data?: Class
         </button>
       </div>
       {enabled && <p role="status" className="text-sm text-muted-foreground">
-        {shell === 'ready' ? 'Ready for offline reading.'
+        {!savedClassroom ? 'Reconnect and open your classroom to save a current copy.'
+          : shell === 'ready' ? 'Ready for offline reading.'
           : shell === 'preparing' ? 'Keep this page open and stay online while ChalkPost prepares for offline use.'
           : shell === 'development' ? 'This development server needs a connection to reopen. Use the installed app or production site to reopen offline.'
           : 'Your data is saved, but this browser could not prepare the app. Reload while online to retry.'}

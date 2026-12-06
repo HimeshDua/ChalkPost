@@ -41,6 +41,7 @@ function worker({ offline = false, cacheUnavailable = false, failPath, badType, 
             values.set(path, response.clone())
             writes.push(path)
           },
+          keys: async () => [...values.keys()].map(path => new Request('https://chalkpost.example' + path)),
           match: async path => values.get(path)?.clone(),
         }
       },
@@ -50,6 +51,13 @@ function worker({ offline = false, cacheUnavailable = false, failPath, badType, 
   })
   return {
     writes, deleted, fetched, stores, claimed: () => claimed, skipped: () => skipped,
+    readiness: async () => {
+      let result, reply
+      handlers.get('message')({ data: { type: 'CHECK_OFFLINE_SHELL' }, ports: [{ postMessage: value => { reply = value } }],
+        waitUntil: promise => { result = promise } })
+      await result
+      return reply
+    },
     lifecycle: name => {
       let result
       handlers.get(name)({ waitUntil: promise => { result = promise } })
@@ -182,4 +190,10 @@ test('activation claims the first open page after the shell is cached and remove
   assert.ok(stores.has('another-app'))
   assert.equal(sw.claimed(), true)
   assert.equal(sw.skipped(), false)
+})
+
+test('ready requires every public asset in the active cache', async () => {
+  assert.equal(await worker({ stores: cached() }).readiness(), true)
+  assert.equal(await worker({ stores: cached(urls.slice(0, -1)) }).readiness(), false)
+  assert.equal(await worker({ cacheUnavailable: true }).readiness(), false)
 })

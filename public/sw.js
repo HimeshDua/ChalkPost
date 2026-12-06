@@ -60,6 +60,19 @@ self.addEventListener('activate', event => {
   })())
 })
 
+self.addEventListener('message', event => {
+  if (event.data?.type !== 'CHECK_OFFLINE_SHELL' || !event.ports[0]) return
+  event.waitUntil((async () => {
+    let ready = false
+    try {
+      const cache = await caches.open(OFFLINE_CACHE)
+      const urls = new Set((await cache.keys()).map(request => request.url))
+      ready = precacheUrls.length > 0 && precacheUrls.every(path => urls.has(new URL(path, self.location.origin).href))
+    } catch { /* Cache Storage may be unavailable. */ }
+    event.ports[0].postMessage(ready)
+  })())
+})
+
 self.addEventListener('fetch', event => {
   const request = event.request
   const url = new URL(request.url)

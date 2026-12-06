@@ -19,8 +19,8 @@ function Sheet({ title, children }: { title: string; children: ReactNode }) {
     {children}
   </section>
 }
-export function OfflineWorkspace({ data, userId, teacher, route, profileSettings, library, allowLocalDraft = true }: {
-  data: ClassroomData | null; userId: string; teacher: boolean; route: string; profileSettings: ReactNode; library: ReactNode; allowLocalDraft?: boolean
+export function OfflineWorkspace({ data, userId, teacher, route, profileSettings, library, allowLocalDraft = true, loadedStudentRecord = false }: {
+  data: ClassroomData | null; userId: string; teacher: boolean; route: string; profileSettings: ReactNode; library: ReactNode; allowLocalDraft?: boolean; loadedStudentRecord?: boolean
 }) {
   const home = teacher ? '/tests' : '/my-tests'
   const back = <ActionLink href={'#' + home}>Back to tests</ActionLink>
@@ -35,6 +35,8 @@ export function OfflineWorkspace({ data, userId, teacher, route, profileSettings
   const group = teacher && data.classes.find(c => route === '/classes/' + c.id)
   if (group) return <OfflineClassDetail group={group} data={data} />
   const member = teacher ? data.memberships.find(m => m.role === 'student' && studentPath(m.user_id) === route) : undefined
+  if (member && !loadedStudentRecord) return <PageState pose="wait" title={member.display_name || 'Student'}
+    description="This classroom overview only includes the roster. Reconnect to see this student’s results." action={back} />
   if (member || (!teacher && route === '/my-progress')) {
     return <OfflineStudentRecord data={data} id={member?.user_id ?? userId} teacher={teacher} />
   }

@@ -18,7 +18,7 @@
 
 For a five-question paper, choose **Any 4 of 5** to let students skip one question. Set the total marks for the four attempted questions. The teacher still reviews one overall score.
 
-The editor keeps recovery copies on the current device for up to seven days. Save a draft to keep it in Supabase. On shared devices, use separate browser profiles. Notification read state is also local. The installed app needs a connection for classroom data. Offline navigation shows a retry page.
+The editor keeps recovery copies on the current device for up to seven days. Save a draft to keep it in Supabase. On shared devices, use separate browser profiles. Notification read state is also local.
 
 ## Install on a phone
 

@@ -35,6 +35,8 @@ const scopeSchema = z.object({
   memberships: z.array(z.object({ class_id: id, role: z.enum(['teacher', 'student']) })).max(500),
 })
 
+type ClassroomBinding = { projectUrl: string; origin: string }
+
 function key(userId: string, kind: 'enabled' | 'snapshot' | 'scope') {
   return `chalkpost:offline:v1:${encodeURIComponent(userId)}:${kind}`
 }
@@ -109,6 +111,27 @@ export function subscribeOfflineClassroom(userId: string, notify: () => void): (
   }
 }
 
+export function subscribeSavedClassroom(userId: string, expiresAt: number | undefined, refresh: () => void) {
+  const unsubscribeConsent = subscribeOfflineClassroom(userId, refresh)
+  function onStorage(event: StorageEvent) {
+    if (event.key === key(userId, 'snapshot')) refresh()
+  }
+  function onUpdate(event: Event) {
+    if (event instanceof CustomEvent && event.detail === userId) refresh()
+  }
+  window.addEventListener('storage', onStorage)
+  window.addEventListener('chalkpost:offline-snapshot-updated', onUpdate)
+  window.addEventListener('focus', refresh)
+  const timer = expiresAt === undefined ? undefined : window.setTimeout(refresh, Math.max(1, expiresAt - Date.now()))
+  return () => {
+    unsubscribeConsent()
+    window.removeEventListener('storage', onStorage)
+    window.removeEventListener('chalkpost:offline-snapshot-updated', onUpdate)
+    window.removeEventListener('focus', refresh)
+    window.clearTimeout(timer)
+  }
+}
+
 function sanitize(userId: string, input: unknown): ClassroomData | null {
   const parsed = classroomSchema.safeParse(input)
   if (!parsed.success) return null
@@ -139,11 +162,11 @@ export function offlineClassroomEnabled(userId: string): boolean {
   catch { return false }
 }
 
-export function readOfflineClassroom(userId: string, binding?: { projectUrl: string; origin: string }): ClassroomData | null {
+export function readOfflineClassroom(userId: string, binding?: ClassroomBinding): ClassroomData | null {
   return readOfflineClassroomSnapshot(userId, binding)?.data ?? null
 }
 
-export function readOfflineClassroomSnapshot(userId: string, binding?: { projectUrl: string; origin: string }) {
+export function readOfflineClassroomSnapshot(userId: string, binding?: ClassroomBinding) {
   if (!offlineClassroomEnabled(userId)) return null
   try {
     const raw = localStorage.getItem(key(userId, 'snapshot'))
@@ -176,6 +199,7 @@ export function updateOfflineClassroom(userId: string, data: ClassroomData): boo
     const raw = JSON.stringify({ version: 1, userId, savedAt: Date.now(), data: sanitized, projectUrl, origin })
     if (raw.length > maxCharacters) return false
     localStorage.setItem(key(userId, 'snapshot'), raw)
+    announce('chalkpost:offline-snapshot-updated', userId)
     return true
   } catch { return false }
 }

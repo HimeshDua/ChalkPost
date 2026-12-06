@@ -1,6 +1,6 @@
 import { test, beforeEach } from 'node:test'
 import { equal, deepEqual } from 'node:assert/strict'
-import { offlineClassroomEnabled, enableOfflineClassroom, updateOfflineClassroom, readOfflineClassroom, clearOfflineClassroom, offlineClassroomTTL, reconcileOfflineClassroomScope, subscribeOfflineClassroom } from '../src/offline/classroom-cache.ts'
+import { offlineClassroomEnabled, enableOfflineClassroom, updateOfflineClassroom, readOfflineClassroom, clearOfflineClassroom, offlineClassroomTTL, reconcileOfflineClassroomScope, subscribeOfflineClassroom, subscribeSavedClassroom } from '../src/offline/classroom-cache.ts'
 
 const values = new Map()
 beforeEach(() => {
@@ -226,4 +226,34 @@ test('consent subscriptions refresh same-tab and cross-tab controls only for thi
     unsubscribe()
     delete globalThis.window
   }
+})
+
+test('the signed-in reader and settings invalidate on replacement, expiry and removal', () => {
+  const binding = { projectUrl: 'https://project.supabase.co', origin: 'https://chalkpost.example' }
+  const timers = new Map()
+  globalThis.window = Object.assign(new EventTarget(), {
+    setTimeout: fn => { const id = {}; timers.set(id, fn); return id },
+    clearTimeout: id => timers.delete(id),
+  })
+  try {
+    enableOfflineClassroom('me', fixture())
+    const key = snapshotKey()
+    const original = JSON.parse(values.get(key))
+    values.set(key, JSON.stringify({ ...original, ...binding }))
+    const states = []
+    const read = () => states.push(readOfflineClassroom('me', binding)?.classes[0]?.name ?? null)
+    const stop = subscribeSavedClassroom('me', original.savedAt + offlineClassroomTTL, read)
+    const storage = () => window.dispatchEvent(Object.assign(new Event('storage'), { key }))
+    read()
+    values.set(key, JSON.stringify({ ...original, ...binding, projectUrl: 'https://other.supabase.co' }))
+    storage()
+    updateOfflineClassroom('me', fixture()) // Node has no configured project or origin.
+    values.set(key, JSON.stringify({ ...original, ...binding, savedAt: Date.now() - offlineClassroomTTL }))
+    for (const callback of timers.values()) callback()
+    clearOfflineClassroom('me')
+    stop()
+    window.dispatchEvent(new Event('focus'))
+    deepEqual(states, ['Physics', null, null, null, null])
+    equal(timers.size, 0)
+  } finally { delete globalThis.window }
 })

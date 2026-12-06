@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ClassroomData } from '../domain/classroom'
 import { ActionLink } from '../components/classroom'
 import { studentReviewRedirect } from '../app/destinations'
+import { workspaceData } from '../app/workspace-data'
 import { OfflineSettings } from './offline-settings'
 import { OfflineWorkspace } from './offline-workspace'
 
@@ -17,8 +18,9 @@ export function PersistedWorkspace({ userId, data }: { userId: string; data: Cla
     return () => window.removeEventListener('hashchange', navigate)
   }, [])
   const teacher = data.memberships.some(member => member.user_id === userId && member.role === 'teacher')
+  const scoped = workspaceData(data, userId, teacher)
   const home = teacher ? '/tests' : '/my-tests'
-  const route = !path || path === '/' ? home : studentReviewRedirect(path, data, teacher) ?? path
+  const route = !path || path === '/' ? home : studentReviewRedirect(path, scoped, teacher) ?? path
   return <main className="console-body">
     <div className="content grid min-w-0 gap-5">
       <p role="status" className="text-sm text-muted-foreground">Offline · Read only. Reconnect to verify your sign-in.</p>
@@ -29,7 +31,7 @@ export function PersistedWorkspace({ userId, data }: { userId: string; data: Cla
         <ActionLink href="#/profile">Offline settings</ActionLink>
       </nav>
       <div id="offline-content" tabIndex={-1}>
-        <OfflineWorkspace data={data} userId={userId} teacher={teacher} route={route}
+        <OfflineWorkspace data={scoped} userId={userId} teacher={teacher} route={route}
           allowLocalDraft={false} profileSettings={<OfflineSettings userId={userId} />} library={null} />
       </div>
     </div>

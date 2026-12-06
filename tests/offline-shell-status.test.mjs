@@ -23,9 +23,33 @@ test('offline readiness tracks the first install, failures and the bundled Andro
   installing.state = 'redundant'
   installing.dispatchEvent(new Event('statechange'))
   assert.equal(shell.getShellStatus(), 'unavailable')
-  events.controller = {}
-  events.dispatchEvent(new Event('controllerchange'))
-  assert.equal(shell.getShellStatus(), 'ready')
+  const checkController = async (ready, expected) => {
+    const reported = new Promise(resolve => {
+      const unsubscribe = shell.subscribeShellStatus(() => {
+        if (shell.getShellStatus() === expected) { unsubscribe(); resolve() }
+      })
+    })
+    events.controller = { postMessage({ type }, [port]) {
+      assert.equal(type, 'CHECK_OFFLINE_SHELL')
+      port.postMessage(ready)
+      port.close()
+    } }
+    events.dispatchEvent(new Event('controllerchange'))
+    await reported
+  }
+  await checkController(false, 'unavailable')
+  await checkController(true, 'ready')
+
+  events.controller = null
+  registration.active = { postMessage(_message, [port]) { port.postMessage(true); port.close() } }
+  const bypassed = await import('../src/offline/shell-status.ts?hard-refresh')
+  const activeReady = new Promise(resolve => {
+    const unsubscribe = bypassed.subscribeShellStatus(() => {
+      if (bypassed.getShellStatus() === 'ready') { unsubscribe(); resolve() }
+    })
+  })
+  await bypassed.registerOfflineShell()
+  await activeReady
 
   location.origin = 'https://appassets.androidplatform.net'
   events.controller = null

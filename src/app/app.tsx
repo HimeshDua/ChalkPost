@@ -16,12 +16,13 @@ import { isSuperAdmin } from '../../supabase/functions/_shared/super-admin'
 import { SignIn } from '../features/accounts/sign-in'
 import { Activity, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { assignmentScope } from '../data/assignment-scope'
-import { clearOfflineClassroom, readOfflineClassroom, updateOfflineClassroom } from '../offline/classroom-cache'
+import { clearOfflineClassroom, updateOfflineClassroom } from '../offline/classroom-cache'
 import { OfflineSettings } from '../offline/offline-settings'
 import { OfflineLibrary } from '../offline/library-reader'
 import { OfflineWorkspace } from '../offline/offline-workspace'
 import { PersistedWorkspace } from '../offline/persisted-workspace'
 import { readPersistedClassroom } from '../offline/persisted-reader'
+import { useSavedClassroom } from '../offline/use-saved-classroom'
 import { useOnline } from '../offline/use-online'
 import type { Session } from '@supabase/supabase-js'
 import { backend } from '../data/backend'
@@ -73,7 +74,16 @@ export function App() {
     ? readPersistedClassroom(import.meta.env.VITE_SUPABASE_URL, window.location.origin) : null,
   [online, session, offlineRevision])
   const persistedUser = useRef<string | undefined>(undefined)
-  if (persisted) persistedUser.current = persisted.userId
+  const recoveredId = persisted?.userId
+  useLayoutEffect(() => {
+    if (!recoveredId) return
+    // Storage and the auth broadcast can arrive in either order on another tab.
+    if (persistedUser.current && persistedUser.current !== recoveredId) {
+      clearOfflineClassroom(persistedUser.current)
+      clearDeviceEditorRecovery(persistedUser.current)
+    }
+    persistedUser.current = recoveredId
+  }, [recoveredId])
 
   useEffect(() => {
     function invalidate() { setOfflineRevision(value => value + 1) }
@@ -100,6 +110,10 @@ export function App() {
         }
       } else if (updated) {
         signedOut.current = false
+        if (isSuperAdmin(updated.user)) {
+          clearOfflineClassroom(updated.user.id)
+          clearDeviceEditorRecovery(updated.user.id)
+        }
         if (persistedUser.current && updated.user.id !== persistedUser.current) {
           clearOfflineClassroom(persistedUser.current)
           clearDeviceEditorRecovery(persistedUser.current)
@@ -144,18 +158,8 @@ function Workspace({ client, userId, email }: { client: Backend; userId: string;
   const { data: live, ready, error, refresh, needsReconnect } = useClassroom(client, userId, path)
   const online = useOnline()
   const disconnected = showOfflineSurface(online, error, needsReconnect)
-  const [cacheVersion, setCacheVersion] = useState(0)
-  useEffect(() => {
-    function invalidate() { setCacheVersion(n => n + 1) }
-    window.addEventListener('chalkpost:offline-cleared', invalidate)
-    window.addEventListener('storage', invalidate)
-    return () => {
-      window.removeEventListener('chalkpost:offline-cleared', invalidate)
-      window.removeEventListener('storage', invalidate)
-    }
-  }, [])
-  const saved = useMemo(() => disconnected && !live ? readOfflineClassroom(userId) : null, [disconnected, live, userId, path, cacheVersion])
-  const data = live ?? saved
+  const saved = useSavedClassroom(userId, disconnected && !live)
+  const data = live ?? saved?.data ?? null
   useEffect(() => { if (error === 'access') clearOfflineClassroom(userId) }, [error, userId])
   const [retrying, setRetrying] = useState(false)
   async function retryLoad() {
@@ -232,7 +236,7 @@ function Workspace({ client, userId, email }: { client: Backend; userId: string;
             : teacher
               ? 'Tests'
               : 'My tests'
-  const overview = live && scoped && ready && !error && !disconnected && !assignmentScope(path) ? scoped : undefined
+  const overview = live && ready && !error && !disconnected && !assignmentScope(path) ? live : undefined
   useEffect(() => { if (overview) updateOfflineClassroom(userId, overview) }, [overview, userId])
   // Keep unsaved forms mounted when connectivity drops on the current page.
   // Never mount a new network-dependent route while browsing offline.
@@ -315,6 +319,7 @@ function Workspace({ client, userId, email }: { client: Backend; userId: string;
                   {online && error && <Button variant="outline" disabled={retrying} onClick={retryLoad}>{retrying ? 'Retrying…' : 'Try again'}</Button>}
                 </div>
                 {!manualDraft && <OfflineWorkspace data={scoped} teacher={teacher} userId={userId} route={route}
+                  loadedStudentRecord={Boolean(live && ready && route === assignmentScope(path))}
                   profileSettings={<OfflineSettings userId={userId} />}
                   library={<OfflineLibrary userId={userId} />} />}
               </>}

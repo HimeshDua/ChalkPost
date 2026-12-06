@@ -53,8 +53,9 @@ function harness() {
     '../offline/persisted-reader': { readPersistedClassroom: () => saved },
     '../offline/classroom-cache': { clearOfflineClassroom: user => cleared.push(user) },
     '../features/tests/editor-recovery': { clearDeviceEditorRecovery() {} },
-    '../../supabase/functions/_shared/super-admin': { isSuperAdmin: () => false },
+    '../../supabase/functions/_shared/super-admin': { isSuperAdmin: user => user?.app_metadata?.chalkpost_role === 'super_admin' },
   }
+  specific.react.useLayoutEffect = specific.react.useEffect
   const imports = new Proxy(specific, { get: (target, path) => target[path] ?? new Proxy({}, { get: (_target, name) => String(name) }) })
   const App = vm.runInNewContext(executable + '\nApp', { imports, window, Date })
   function render() { cursor = 0; pending = []; const tree = App(); for (const effect of pending) effect(); return tree }
@@ -107,8 +108,27 @@ test('snapshot expiry and cross-tab removal trigger recovery re-evaluation', () 
   app.render()
   assert.equal(app.timers.size, 1)
   app.saved(null)
-  for (const expire of [...app.timers.values()]) expire()
+  for (const expire of app.timers.values()) expire()
   app.window.dispatchEvent(new Event('storage'))
   assert.equal(app.render().type, 'main')
   assert.equal(app.timers.size, 0)
+})
+
+test('promotion to super admin drops saved classroom access', () => {
+  const app = harness()
+  app.render()
+  app.auth('USER_UPDATED', { user: { id: 'me', app_metadata: { chalkpost_role: 'super_admin' } } })
+  assert.equal(app.render().props.children.type, 'AddTeacher')
+  assert.deepEqual(app.cleared, ['me'])
+})
+
+test('a cross-tab account switch still purges the prior copy when storage arrives before auth', () => {
+  const app = harness()
+  app.render()
+  app.saved({ userId: 'other', data: { classes: [] }, expiresAt: Date.now() + 10000 })
+  app.window.dispatchEvent(new Event('storage'))
+  assert.equal(app.render().props.userId, 'other')
+  app.auth('SIGNED_IN', { user: { id: 'other' } })
+  assert.equal(app.render().props.children.props.userId, 'other')
+  assert.deepEqual(app.cleared, ['me'])
 })
