@@ -1,4 +1,3 @@
-import { ArrowLeft } from '../components/icons'
 import { Fragment } from 'react'
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '../components/ui/breadcrumb'
 import type { Destination } from './destinations'
@@ -7,21 +6,18 @@ export function WorkspaceTrail({ parents, title }: { parents: Destination[]; tit
   return (
     <Breadcrumb className="min-w-0" aria-label="Breadcrumb">
       <BreadcrumbList className="flex-nowrap">
-        {parents.map((page, index) => {
-          const nearest = index === parents.length - 1
-          return (
-            <Fragment key={page.href}>
-              <BreadcrumbItem className={nearest ? "min-w-0" : "hidden min-w-0 md:flex"}>
-                <BreadcrumbLink href={'#' + page.href} className="flex min-w-10 items-center justify-center truncate py-3 md:min-w-0" title={page.label}>
-                  <span className="sr-only md:not-sr-only">{page.label}</span>{nearest && <ArrowLeft size={16} className="md:hidden" />}
-                </BreadcrumbLink>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator className="hidden md:block" />
-            </Fragment>
-          )
-        })}
+        {parents.map(page => (
+          <Fragment key={page.href}>
+            <BreadcrumbItem className="min-w-0">
+              <BreadcrumbLink href={'#' + page.href} className="min-w-0" title={page.label}>
+                <span className="block truncate py-3">{page.label}</span>
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+          </Fragment>
+        ))}
         <BreadcrumbItem className="min-w-0">
-          <BreadcrumbPage className="truncate font-medium" title={title}>{title}</BreadcrumbPage>
+          <BreadcrumbPage className="min-w-0" title={title}><span className="block truncate font-medium">{title}</span></BreadcrumbPage>
         </BreadcrumbItem>
       </BreadcrumbList>
     </Breadcrumb>
