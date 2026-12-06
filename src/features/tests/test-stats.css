@@ -1,0 +1,5 @@
+.tc-stage-bars { display: flex; align-items: end; gap: 4px; height: 28px; border-bottom: 1px solid var(--border); }
+.tc-stage-bars span { width: 10px; border-radius: 2px 2px 0 0; }
+.tc-stage-bars span:first-child { background: var(--link); }
+.tc-stage-bars span:nth-child(2) { background: var(--color-kumo-warning); }
+.tc-stage-bars span:last-child { background: var(--color-kumo-success); }

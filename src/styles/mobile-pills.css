@@ -1,0 +1,88 @@
+/* The whole tab is tappable; the inset surface keeps the visible pill compact. */
+@media (width < 48rem) {
+  :is(.class-detail, .student-record[data-view="teacher"], .tc-review-layout) .class-record-tabs[role="tablist"],
+  .tc-library .tc-library-header .tc-views {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0 6px;
+    padding-block: 4px;
+    border-bottom: 0;
+    overflow: visible;
+  }
+  :is(.class-detail, .student-record .progress-records, .tc-review-layout, .tc-library,
+      .student-records[data-my-tests-controls], .student-notification-toolbar)
+    :is(.class-record-tabs[role="tablist"], .tc-views) > :is([role="tab"], .tc-view) {
+    position: relative;
+    isolation: isolate;
+    flex: 0 1 auto;
+    justify-content: center;
+    min-width: 44px;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    font-size: .8125rem;
+    line-height: 1.25;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    touch-action: manipulation;
+  }
+  :is(.class-detail, .student-record .progress-records, .tc-review-layout, .tc-library,
+      .student-records[data-my-tests-controls], .student-notification-toolbar)
+    :is(.class-record-tabs[role="tablist"], .tc-views) > :is([role="tab"], .tc-view)::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 6px 0;
+    border: 1px solid var(--border);
+    background: var(--card);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  :is(.class-detail, .student-record .progress-records, .tc-review-layout, .tc-library,
+      .student-records[data-my-tests-controls], .student-notification-toolbar)
+    :is(.class-record-tabs[role="tablist"], .tc-views) > :is([aria-selected="true"], [aria-pressed="true"]) {
+    color: var(--link);
+    font-weight: 600;
+  }
+  :is(.class-detail, .student-record .progress-records, .tc-review-layout, .tc-library,
+      .student-records[data-my-tests-controls], .student-notification-toolbar)
+    :is(.class-record-tabs[role="tablist"], .tc-views) > :is([aria-selected="true"], [aria-pressed="true"])::before {
+    border-color: color-mix(in oklab, var(--link) 42%, var(--border));
+    background: var(--selection);
+  }
+  :is(.class-detail, .student-record .progress-records, .tc-review-layout, .tc-library,
+      .student-records[data-my-tests-controls], .student-notification-toolbar)
+    :is(.class-record-tabs[role="tablist"], .tc-views) > :is([role="tab"], .tc-view):active::before {
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 12%);
+  }
+  :is(.class-detail, .student-record[data-view="teacher"], .tc-review-layout, .tc-library)
+    :is(.class-record-tabs, .tc-views) [data-slot="chip"] {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: .75rem;
+    font-variant-numeric: tabular-nums;
+    box-shadow: none;
+  }
+}
+
+/* Keep the four status filters together on small phones; counts stay accessible. */
+@media (width <= 25rem) {
+  .tc-tests-page .tc-library .tc-library-header .tc-views > .tc-view {
+    flex: 1 1 auto;
+    padding-inline: clamp(4px, calc(10vw - 28px), 12px);
+  }
+  .tc-library .tc-views [data-slot="chip"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

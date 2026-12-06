@@ -1,34 +1,11 @@
-import { useEffect } from 'react'
-import { Toaster, toast } from 'sonner'
-import { CircleNotchIcon, WarningCircleIcon, WarningIcon } from '@phosphor-icons/react'
+import { Toaster } from 'sonner'
+import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
+import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning'
 import { Dot } from '../dot'
 import { Close } from '../icons'
 
 export function WorkspaceToaster() {
-  useEffect(() => {
-    function offline() {
-      toast.warning('You’re offline', {
-        description: 'Reconnect before saving changes.',
-        id: 'connection',
-        duration: Infinity,
-      })
-    }
-    function online() {
-      toast.success('Connection restored', {
-        id: 'connection',
-        description: 'Retry any unsaved changes.',
-        duration: 5000,
-      })
-    }
-    if (!navigator.onLine) offline()
-    window.addEventListener('offline', offline)
-    window.addEventListener('online', online)
-    return () => {
-      window.removeEventListener('offline', offline)
-      window.removeEventListener('online', online)
-    }
-  }, [])
-
   return (
     <Toaster
       position="bottom-right"

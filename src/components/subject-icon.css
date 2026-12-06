@@ -1,0 +1,23 @@
+.subject-icon {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+}
+.subject-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: middle;
+}
+.subject-label > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-slot="select-item"] .subject-icon,
+[data-slot="select-trigger"] .subject-icon {
+  width: 20px;
+  height: 20px;
+}

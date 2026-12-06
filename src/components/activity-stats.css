@@ -9,10 +9,10 @@
   box-shadow: 0 1px 3px rgb(0 0 0 / 5%);
 }
 
-.activity-stats [data-metric="students"] { --ink: light-dark(#087563, #63dbbc); }
-.activity-stats [data-metric="assigned"] { --ink: light-dark(#245ec7, #8ebaff); }
-.activity-stats [data-metric="review"] { --ink: var(--link); }
-.activity-stats [data-metric="drafts"] { --ink: light-dark(#7044ba, #c2a6ff); }
+.activity-stats :is([data-metric="assigned"], [data-metric="review"]) {
+  --metric-icon-color: var(--link);
+  --metric-icon-background: var(--selection);
+}
 
 .metric-strip.activity-stats > div {
   position: relative;
@@ -32,10 +32,10 @@
   width: 40px;
   height: 40px;
   border-radius: var(--radius-md);
-  color: var(--ink);
-  background: color-mix(in oklch, var(--ink) 10%, var(--card));
+  color: var(--metric-icon-color, var(--muted-foreground));
+  background: var(--metric-icon-background, var(--muted));
 }
-.activity-stats dd[data-pending="true"] { color: var(--ink); }
+.activity-stats dd[data-pending="true"] { color: var(--link); }
 
 @container workspace (max-width: 42rem) {
   .metric-strip.activity-stats { padding-block: 14px; }

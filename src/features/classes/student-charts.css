@@ -4,11 +4,26 @@
   --subject: light-dark(var(--chart-3), var(--chart-2));
   font-variant-numeric: tabular-nums;
 }
-.student-record .record-grade {
-  padding: 20px;
-  gap: 20px;
+.student-record > [data-slot="card"]:is(.record-grade, .record-chart, .record-details) {
+  padding: 4px;
+  gap: 4px;
+  background: var(--muted);
+  border-radius: var(--radius-xl, calc(var(--radius) + 5px));
 }
-.record-grade-main, .record-totals dt, .record-chart header,
+.student-record :is(.record-grade-main, .record-totals, .record-chart > div, .record-details > *) {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+}
+.student-record :is(.record-grade-main, .record-totals) {
+  padding: 16px clamp(12px, 2cqi, 20px);
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.student-record .record-details > a:hover { background: var(--accent); }
+.record-grade-main, .record-chart header,
 .record-chart h2, .record-pager, .record-selected a {
   display: flex;
   align-items: center;
@@ -27,16 +42,12 @@
 }
 .record-ring svg { position: absolute; inset: 0; width: 100%; fill: none; stroke: var(--muted); stroke-width: 5; }
 .record-ring circle + circle { stroke: var(--score); }
-.record-grade h2, .record-totals dt { font-size: 13px; font-weight: 500; letter-spacing: normal; color: var(--muted-foreground); }
+.record-grade h2, .record-totals h2 { font-size: 13px; font-weight: 500; letter-spacing: normal; color: var(--muted-foreground); }
 .record-grade .record-percentage { margin-block: 4px; font-size: 28px; font-weight: 650; line-height: 1.15; letter-spacing: -.04em; }
 .record-grade small, .record-chart small { font-size: 12px; color: var(--muted-foreground); }
-.record-totals { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; border-top: 1px solid var(--border); padding-top: 16px; }
-.record-totals dt svg { flex: none; color: var(--score); font-size: 17px; }
-.record-totals div + div svg { color: var(--subject); }
-.record-totals dd { margin-top: 5px; font-size: 21px; font-weight: 600; overflow-wrap: anywhere; }
-.record-totals dd span { font-size: 13px; font-weight: 400; color: var(--muted-foreground); }
-.student-record .record-chart { gap: 0; padding: 0; min-width: 0; }
-.record-chart header { min-height: 58px; padding: 10px 18px; justify-content: space-between; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+.record-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
+.student-record .record-chart { min-width: 0; }
+.record-chart header { min-height: 44px; padding: 6px 12px; justify-content: space-between; flex-wrap: wrap; }
 .record-chart h2 { font-size: 15px; font-weight: 600; letter-spacing: -.015em; }
 .record-chart h2 svg { font-size: 18px; color: var(--score); }
 
@@ -62,7 +73,7 @@
 .record-sample button:is(:hover, [aria-pressed=true]) span {
   background: var(--score);
   border-color: var(--card);
-  box-shadow: 0 0 0 1px var(--score), 0 0 0 6px color-mix(in oklch, var(--score) 13%, transparent);
+  box-shadow: 0 0 0 1px var(--score), 0 0 0 6px color-mix(in oklab, var(--score) 13%, transparent);
 }
 .record-selected { margin: 14px 16px; }
 .record-plot + .record-selected { margin-top: 0; }
@@ -72,28 +83,24 @@
 .record-selected small { display: block; margin-top: 3px; }
 .record-selected b { color: var(--score); }
 .record-selected svg { flex: none; color: var(--muted-foreground); }
-.record-details > * + * { border-top: 1px solid var(--border); }
 @container record (min-width: 610px) {
-  .student-record .record-grade { flex-direction: row; align-items: center; padding: 22px 24px; }
+  .student-record .record-grade { flex-direction: row; align-items: stretch; }
   .record-grade-main { flex: 1.2; }
-  .record-totals { flex: 1.7; border: 0; padding: 0; }
-  .record-totals > div { border-left: 1px solid var(--border); padding-left: 22px; }
+  .record-totals { flex: 1.7; }
   .student-record .record-details:has(> :nth-child(2):last-child) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .record-details > :nth-child(2):last-child { border-top: 0; border-left: 1px solid var(--border); }
 }
 @container record (max-width: 320px) {
-  .student-record .record-grade { padding: 14px; }
-  .record-totals dt svg { display: none; }
-  .record-plot { margin-inline: 44px 28px; }
+  .record-plot { margin-inline: 52px 32px; }
   .record-chart header { padding-inline: 14px; }
   .record-pager { margin-left: 0; }
   .record-selected a { flex-wrap: wrap; }
 }
 
-.record-switch { display: inline-flex; gap: 2px; padding: 3px; border-radius: 9px; background: var(--muted); }
+.record-switch { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--background); }
 .record-switch button { padding: 5px 11px; border-radius: 6px; color: var(--muted-foreground); font-size: 13px; font-weight: 550; cursor: pointer; }
-.record-switch button[aria-pressed=true] { background: var(--card); color: var(--foreground); box-shadow: 0 1px 3px #0002, 0 0 0 1px #00000009; }
-.record-bars { padding: 16px 18px 8px; }
+.record-switch button[aria-pressed=true] { background: var(--muted); color: var(--foreground); box-shadow: 0 1px 3px #0002, 0 0 0 1px #00000009; }
+.record-bars { padding: 6px 16px; }
+.record-bars > p { padding-top: 8px; }
 .record-bars p { font-size: 12px; color: var(--muted-foreground); }
 .record-bar { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.5fr) 5rem 36px; align-items: center; gap: 14px; padding: 12px 0; color: var(--foreground); }
 .record-bar strong { font-weight: 600; overflow-wrap: anywhere; }
@@ -110,4 +117,81 @@ a.record-bar .record-track i { background: var(--score); }
   .record-bar { grid-template-columns: minmax(0,1fr) auto 36px; gap: 9px; }
   .record-track { grid-row: 2; grid-column: 1 / -1; }
   .record-sample small { max-width: 46px; }
+}
+
+@media (any-pointer: coarse) {
+  .record-switch button { min-height: 44px; }
+}
+
+.record-totals h2, .record-totals p { grid-column: 1 / -1; }
+.record-totals h2 { margin-bottom: 4px; }
+.record-totals button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 8px;
+  text-align: left;
+  border-radius: var(--radius-sm);
+}
+.record-totals button strong { margin-left: auto; font-weight: 600; }
+.record-totals button svg { color: var(--muted-foreground); flex: none; }
+.record-totals button:disabled { color: var(--muted-foreground); padding-right: 28px; }
+.record-totals button:enabled { cursor: pointer; }
+.record-totals button:enabled:hover { background: var(--accent); }
+.record-bar b small { font-weight: 400; }
+@container record (min-width: 541px) {
+  .record-bar { grid-template-columns: minmax(0,1fr) minmax(0,1.5fr) 8rem 36px; }
+}
+@container record (max-width: 335px) {
+  .record-totals { grid-template-columns: minmax(0,1fr); }
+  .record-totals button:disabled { min-height: 32px; }
+}
+
+.student-record .page-heading { margin-bottom: 0; }
+.student-record .heading-row { align-items: center; }
+.record-totals button { text-align: start; overflow-wrap: anywhere; }
+.record-totals button:enabled strong { color: var(--score); }
+.record-bar:focus-visible, .record-totals button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+@container record (max-width: 540px) {
+  .student-record .heading-row { align-items: stretch; gap: 12px; }
+  .student-record .heading-row > div:last-child:not(:first-child) > button { flex: 1 1 auto; }
+  .record-ring { width: 60px; font-size: 17px; }
+  .record-grade-main { gap: 12px; }
+  .record-grade .record-percentage { font-size: 24px; }
+  .student-record .record-totals { padding: 10px; gap: 2px 6px; }
+  .record-totals h2 { padding-inline: 5px; }
+  .record-totals button { padding-inline: 5px; gap: 4px; font-size: .8125rem; }
+  .record-totals button:disabled { padding-right: 22px; }
+  .student-record .record-details > * { padding: 12px; }
+  .record-bars { padding: 2px 12px; }
+  .record-bar { grid-template-columns: minmax(0,1fr) auto 16px; }
+  .record-bar:not(a) { grid-template-columns: minmax(0,1fr) auto 36px; }
+  .record-bar b { max-width: 6rem; overflow-wrap: anywhere; }
+  .record-switch { width: 100%; flex-wrap: wrap; }
+  .record-switch button { flex: 1; padding-inline: 6px; }
+  .record-switch button { min-height: 44px; }
+}
+
+.record-grade .record-grade-main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  width: 100%;
+}
+.record-grade-stats {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.record-grade-stats > div { padding-right: 12px; }
+.record-grade-stats > div + div { border-left: 1px solid var(--border); padding-left: 16px; }
+.record-grade-stats dt { color: var(--muted-foreground); font-size: .8125rem; font-weight: 500; }
+.record-grade-stats dd { margin-top: 4px; font-size: 1.375rem; font-weight: 600; line-height: 1.25; }
+.record-grade-stats dd span { color: var(--muted-foreground); font-size: .875rem; font-weight: 400; }
+@container record (min-width: 610px) {
+  .record-grade .record-grade-main { grid-template-columns: auto minmax(0, 1fr) minmax(0, 2fr); }
+  .record-grade-stats { grid-column: auto; border-top: 0; padding-top: 0; }
+  .record-grade-stats > div:nth-child(n) { border-left: 1px solid var(--border); padding-left: clamp(16px, 3cqi, 32px); }
 }

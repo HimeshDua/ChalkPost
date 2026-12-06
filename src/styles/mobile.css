@@ -10,21 +10,6 @@
     justify-content: center;
   }
 
-  .find-dialog {
-    margin: 0; overflow-y: auto;
-    width: calc(100% - 24px);
-    max-height: calc(100dvh - 24px);
-  }
-
-  .find-field button, #destinations [role=option] {
-    min-height: 44px;
-  }
-
-  #destinations {
-    max-height: calc(100dvh - 120px);
-    overscroll-behavior: contain;
-  }
-
   .cp-login-fields :is(.cp-login-input, .cp-login-submit),
   .people-marks-form .cp-button {
     min-height: 48px;

@@ -1,7 +1,7 @@
 import { workspaceData } from '../src/app/workspace-data.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { breadcrumbParents, destinations } from '../src/app/destinations.ts'
+import { breadcrumbParents, destinations, searchDestinations, studentReviewRedirect } from '../src/app/destinations.ts'
 
 const data = {
   profiles: [],
@@ -45,6 +45,35 @@ test('teacher search separates roster, review and draft destinations by teaching
 })
 test('student search only includes their own published assignments', () => {
   assert.deepEqual(links('student', false), ['/my-tests', '/my-progress', '/profile', '/my-tests/one'])
+})
+test('search groups shortcuts before records and matches words across fields in any order', () => {
+  const pages = destinations(workspaceData(data, 'teacher', true), true)
+  const search = query => searchDestinations(pages, query).map(page => page.href)
+  assert.deepEqual(search('  DRAFT   fractions '), ['/tests/two/edit'])
+  assert.deepEqual(search('student A'), ['/students/student'])
+  assert.deepEqual(search('unknown'), [])
+  assert.deepEqual(search(''), [
+    '/tests', '/tests/new', '/classes', '/library', '/providers', '/profile',
+    '/classes/a', '/tests/one/review', '/tests/two/edit', '/tests/four/review', '/students/student',
+  ])
+})
+test('search carries the saved class and student avatars only for visible destinations', () => {
+  const scoped = workspaceData(data, 'teacher', true)
+  const pages = destinations({ ...scoped, classes: [{ ...scoped.classes[0], avatar_key: 'oak' }],
+    profiles: [{ user_id: 'student', avatar_key: 'fox' }, { user_id: 'peer', avatar_key: 'owl' }] }, true)
+  assert.equal(pages.find(p => p.href === '/classes/a').classroom.avatar_key, 'oak')
+  assert.equal(pages.find(p => p.href === '/students/student').avatar, 'fox')
+  assert.equal(pages.some(p => p.avatar === 'owl'), false)
+})
+test('after sign-in a review URL opens only the assigned student view', () => {
+  const path = '/tests/one/review'
+  const student = workspaceData(data, 'student', false)
+  assert.equal(studentReviewRedirect(path, null, false), null)
+  assert.equal(studentReviewRedirect(path, student, false), '/my-tests/one')
+  assert.equal(studentReviewRedirect(path, workspaceData(data, 'teacher', true), true), null)
+  for (const other of ['/my-tests/one', '/tests/one/edit', '/tests/two/review', '/tests/three/review', '/tests/four/review']) {
+    assert.equal(studentReviewRedirect(other, student, false), null)
+  }
 })
 test('loading and unassigned accounts have no classroom shortcuts', () => {
   assert.deepEqual(links('unknown', false), ['/profile'])

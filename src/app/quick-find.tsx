@@ -1,19 +1,36 @@
 import { Dot } from '../components/dot'
-import { useEffect, useRef, useState } from 'react'
-import { BookOpen, ChevronRight, ClipboardList, Plus, Search, Users } from '../components/icons'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { BookOpen, Plus, Search, Settings, TestPaper, Users } from '../components/icons'
+import { ChartLineUpIcon } from '@phosphor-icons/react/dist/csr/ChartLineUp'
+import { UserCircleIcon } from '@phosphor-icons/react/dist/csr/UserCircle'
+import { XIcon } from '@phosphor-icons/react/dist/csr/X'
+import { ClassAvatar } from '../components/class-avatar'
+import { SubjectIcon } from '../components/subject-icon'
+import { Mascot } from '../components/mascots'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../components/ui/dialog'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
-import type { Destination } from './destinations'
+import { searchDestinations, type Destination } from './destinations'
+
+function DestinationIcon({ page }: { page: Destination }) {
+  if (page.classroom) return <ClassAvatar classId={page.classroom.id} avatarKey={page.classroom.avatar_key} />
+  if (page.subject) return <SubjectIcon subject={page.subject} size={26} />
+  if (page.avatar) return <Mascot variant={page.avatar} size={32} />
+  const icons: Record<string, React.ElementType> = {
+    '/tests/new': Plus, '/classes': Users, '/library': BookOpen, '/providers': Settings,
+    '/profile': UserCircleIcon, '/my-progress': ChartLineUpIcon,
+  }
+  const Icon = page.section === 'Students' ? UserCircleIcon : icons[page.href] ?? TestPaper
+  return <Icon size={20} />
+}
 
 export function QuickFind({ pages }: { pages: Destination[] }) {
   const [isOpen, setOpen] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  const [dialog, setDialog] = useState<HTMLDivElement | null>(null)
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
-  const results = pages.filter(p =>
-    (p.label + ' ' + p.context).toLowerCase().includes(query.trim().toLowerCase()),
-  )
+  const results = isOpen ? searchDestinations(pages, query) : []
   const active = Math.min(index, results.length - 1)
   function open() {
     setQuery('')
@@ -35,8 +52,25 @@ export function QuickFind({ pages }: { pages: Destination[] }) {
     return () => window.removeEventListener('keydown', shortcut)
   }, [])
   useEffect(() => {
-    if (isOpen)
-      document.getElementById('destination-' + active)?.scrollIntoView({ block: 'nearest' })
+    const viewport = window.visualViewport
+    if (!viewport || !dialog) return
+    const resize = () => {
+      dialog.style.setProperty('--find-height', viewport.height + 'px')
+      dialog.style.setProperty('--find-top', viewport.offsetTop + 'px')
+    }
+    resize()
+    viewport.addEventListener('resize', resize)
+    viewport.addEventListener('scroll', resize)
+    return () => {
+      viewport.removeEventListener('resize', resize)
+      viewport.removeEventListener('scroll', resize)
+    }
+  }, [dialog])
+  useEffect(() => {
+    if (!isOpen) return
+    const list = document.getElementById('destinations')
+    if (active === 0 && list) list.scrollTop = 0
+    else document.getElementById('destination-' + active)?.scrollIntoView({ block: 'nearest' })
   }, [active, query, isOpen])
   function choose(i: number) {
     if (!results[i]) return
@@ -60,7 +94,7 @@ export function QuickFind({ pages }: { pages: Destination[] }) {
         setOpen(value)
         if (!value) { setQuery(''); setIndex(0) }
       }}>
-        <DialogContent className="find-dialog" showCloseButton={false}>
+        <DialogContent ref={setDialog} className="find-dialog" showCloseButton={false} initialFocus={input}>
           <DialogHeader className="sr-only">
             <DialogTitle>Search workspace</DialogTitle>
             <DialogDescription>Find a workspace page by name. Use arrow keys to choose a result.</DialogDescription>
@@ -70,10 +104,11 @@ export function QuickFind({ pages }: { pages: Destination[] }) {
             <Search aria-hidden="true" />
             <Input
               ref={input}
-              autoFocus
+              enterKeyHint="go"
               maxLength={120}
               autoComplete="off"
               role="combobox"
+              aria-autocomplete="list"
               aria-label="Search workspace"
               aria-expanded="true"
               aria-controls="destinations"
@@ -93,33 +128,35 @@ export function QuickFind({ pages }: { pages: Destination[] }) {
                 }
               }}
             />
-            <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>Close</Button>
+            {query && <Button variant="ghost" size="icon" aria-label="Clear search" onClick={() => {
+              setQuery('')
+              setIndex(0)
+              input.current?.focus()
+            }}><XIcon aria-hidden /></Button>}
+            <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>Cancel</Button>
           </div>
           <div role="listbox" id="destinations" aria-label="Matching pages">
             {results.map((p, i) => {
-              const Icon = p.href === '/tests/new' ? Plus
-                : p.href.startsWith('/classes') || p.href.startsWith('/students/') ? Users
-                : p.href === '/profile' ? BookOpen : ClipboardList
+              const section = p.section ?? 'Workspace'
+              const detail = section === 'Students' || section === 'Tests' ? p.context : ''
               return (
-              <div
-                key={p.href}
-                role="option"
-                id={'destination-' + i}
-                aria-selected={active === i}
-                onClick={() => choose(i)}
-              >
-                <span className="find-icon"><Icon size={17} /></span>
-                <span className="find-label">{p.label}<small>{p.context}</small></span>
-                <ChevronRight size={16} />
-              </div>
+                <Fragment key={p.href}>
+                  {(!i || section !== (results[i - 1].section ?? 'Workspace')) &&
+                    <div className="find-section" aria-hidden="true">{section}</div>}
+                  <div role="option" id={'destination-' + i} aria-selected={active === i} onClick={() => choose(i)}>
+                    <span className="sr-only">{section}, </span>
+                    <span className="find-icon" aria-hidden="true"><DestinationIcon page={p} /></span>
+                    <span className="find-label">{p.label}{detail && <small>{detail}</small>}</span>
+                  </div>
+                </Fragment>
               )
             })}
           </div>
           {!results.length && <p className="flex flex-col items-center gap-2 text-center text-sm" role="status">
             <Dot pose="search" compact />
-            No matches found
+            No matches found. Try a different name or subject.
           </p>}
-          <span className="sr-only" role="status">{results.length} matching {results.length === 1 ? 'page' : 'pages'}</span>
+          {results.length > 0 && <span className="sr-only" role="status">{results.length} matching {results.length === 1 ? 'page' : 'pages'}</span>}
         </div>
         </DialogContent>
       </Dialog>

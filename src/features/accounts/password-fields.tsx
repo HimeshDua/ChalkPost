@@ -1,5 +1,6 @@
 import { Field, FieldLabel, FieldGroup } from '../../components/ui/field'
-import { EyeIcon, EyeSlashIcon } from '@phosphor-icons/react'
+import { EyeIcon } from '@phosphor-icons/react/dist/csr/Eye'
+import { EyeSlashIcon } from '@phosphor-icons/react/dist/csr/EyeSlash'
 import { useId, useState, type ComponentProps } from 'react'
 import {
   passwordBytes,
@@ -10,7 +11,7 @@ import {
 import { Input } from '../../components/ui/input'
 import type { FieldErrors } from '../../lib/field-errors'
 
-function PasswordInput({ label, ...props }: ComponentProps<typeof Input> & { label: string }) {
+export function PasswordInput({ label, ...props }: ComponentProps<typeof Input> & { label: string }) {
   const [visible, setVisible] = useState(false)
   const Icon = visible ? EyeSlashIcon : EyeIcon
   return (
@@ -93,7 +94,13 @@ export function PasswordFields({
           aria-describedby={id + '-hint'}
           onChange={(e) => {
             setValue(e.target.value)
-            if (confirmation) setConfirmationState('check')
+            if (!e.target.value) {
+              setConfirmation('')
+              setConfirmationState('empty')
+              setPasswordBlurred(false)
+            } else if (confirmation) {
+              setConfirmationState('check')
+            }
             clear()
           }}
         />
@@ -115,33 +122,41 @@ export function PasswordFields({
           )}
         </div>
       </Field>
-      <Field>
-        <FieldLabel htmlFor={id + '-confirm'}>Confirm password</FieldLabel>
-        <PasswordInput
-          label="password confirmation"
-          id={id + '-confirm'}
-          name="confirmPassword"
-          autoComplete="new-password"
-          required
-          disabled={busy}
-          value={confirmation}
-          onBlur={() => { if (confirmationState === 'typing') setConfirmationState('check') }}
-          aria-invalid={Boolean(mismatch)}
-          aria-describedby={id + '-match'}
-          onChange={(e) => {
-            setConfirmation(e.target.value)
-            setConfirmationState('typing')
-            clear()
-          }}
-        />
-        <span
-          id={id + '-match'}
-          aria-live="polite"
-          className={`text-xs empty:sr-only ${mismatch ? 'text-destructive' : 'text-emerald-700 dark:text-emerald-400'}`}
-        >
-          {mismatch || (confirmation && confirmation === value && 'Passwords match.')}
-        </span>
-      </Field>
+      {value ? (
+        <div className="grid grid-rows-[1fr] motion-safe:transition-[grid-template-rows] motion-safe:duration-150 motion-safe:ease-out starting:grid-rows-[0fr]">
+          <div className="min-h-0 overflow-clip [overflow-clip-margin:8px]">
+            <Field>
+              <FieldLabel htmlFor={id + '-confirm'}>Confirm password</FieldLabel>
+              <PasswordInput
+                label="password confirmation"
+                id={id + '-confirm'}
+                name="confirmPassword"
+                autoComplete="new-password"
+                required
+                disabled={busy}
+                value={confirmation}
+                onBlur={() => { if (confirmationState === 'typing') setConfirmationState('check') }}
+                aria-invalid={Boolean(mismatch)}
+                aria-describedby={id + '-match'}
+                onChange={(e) => {
+                  setConfirmation(e.target.value)
+                  setConfirmationState('typing')
+                  clear()
+                }}
+              />
+              <span
+                id={id + '-match'}
+                aria-live="polite"
+                className={`text-xs empty:sr-only ${mismatch ? 'text-destructive' : 'text-emerald-700 dark:text-emerald-400'}`}
+              >
+                {mismatch || (confirmation && confirmation === value && 'Passwords match.')}
+              </span>
+            </Field>
+          </div>
+        </div>
+      ) : (
+        <input type="hidden" name="confirmPassword" value="" />
+      )}
     </FieldGroup>
   )
 }

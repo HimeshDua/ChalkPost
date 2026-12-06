@@ -1,0 +1,192 @@
+.class-roster {
+  container-type: inline-size;
+  overflow-x: auto;
+}
+
+.class-roster-table {
+  --roster-gutter: var(--people-gutter, 1rem);
+  --roster-action-size: 2rem;
+  inline-size: 100%;
+  min-inline-size: 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.class-roster-grade-column { inline-size: 7.5rem; }
+
+.class-roster-metric-column {
+  inline-size: 17%;
+}
+
+.class-roster-action-column {
+  inline-size: calc(var(--roster-action-size) + var(--roster-gutter));
+}
+
+.class-roster-table thead {
+  color: var(--muted-foreground);
+  background: var(--muted);
+}
+
+.class-roster-table thead th {
+  padding-block: 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 550;
+  line-height: 1.25;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.class-roster-table thead th:first-child,
+.class-roster-student {
+  padding-inline-start: var(--roster-gutter);
+}
+
+.class-roster-row {
+  border-block-start: 1px solid var(--border);
+}
+
+.class-roster-student {
+  text-align: start;
+  padding-block: 0.25rem;
+  padding-inline-end: 0.25rem;
+}
+
+.class-roster-profile {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2.75rem;
+  border-radius: var(--radius-md);
+  color: inherit;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.class-roster-profile:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.class-roster-identity {
+  min-inline-size: 0;
+  display: grid;
+  gap: 0.125rem;
+  font-weight: 400;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.class-roster-identity strong {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.class-roster-table .class-roster-grade {
+  padding-inline: 0.25rem;
+  text-align: start;
+}
+
+.class-roster-login {
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+
+.class-roster-table .class-roster-count {
+  padding-inline: 0.25rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.class-roster-row .class-roster-count {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.class-roster-count[data-pending="true"] {
+  font-weight: 600;
+}
+
+.class-roster-actions {
+  padding-inline-end: var(--roster-gutter);
+  text-align: end;
+}
+
+.class-roster-action {
+  inline-size: var(--roster-action-size);
+  block-size: var(--roster-action-size);
+  color: var(--muted-foreground);
+  touch-action: manipulation;
+}
+
+.class-roster-action:active {
+  background: var(--accent);
+}
+
+.class-roster-menu {
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-lg);
+}
+
+.class-roster-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2.25rem;
+  padding-inline: 0.625rem;
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+  cursor: pointer;
+  outline: none;
+}
+
+.class-roster-menu-item[data-highlighted] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .class-roster-row:hover {
+    background: light-dark(rgb(0 0 0 / 5%), rgb(0 0 0 / 20%));
+  }
+}
+
+.class-roster-row:has(.class-roster-profile:active) {
+  background: light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 28%));
+}
+
+@media (any-pointer: coarse) {
+  .class-roster-table { --roster-action-size: 2.75rem; }
+  .class-roster-menu-item { min-block-size: 2.75rem; }
+}
+
+.roster-count-label { display: none; }
+
+@container (max-width: 34rem) {
+  .class-roster-table,
+  .class-roster-table :is(thead, tbody) { display: block; }
+  .class-roster-table colgroup { display: none; }
+  .class-roster-table thead tr,
+  .class-roster-row {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 0.75rem;
+    padding-inline: var(--roster-gutter);
+  }
+  .class-roster-row { padding-block: 0.5rem 0.25rem; }
+  .class-roster-table thead th:first-child,
+  .class-roster-row .class-roster-student { grid-column: 1 / 3; padding: 0; }
+  .class-roster-table .class-roster-grade { grid-column: 3; text-align: end; padding-inline: 0; }
+  .class-roster-table thead th:nth-child(n+3) {
+    position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%);
+  }
+  .class-roster-profile { gap: 0.5rem; }
+  .class-roster-login { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .class-roster-row .class-roster-count { padding: 0; text-align: start; font-size: 0.75rem; }
+  .roster-count-label { display: inline; color: var(--muted-foreground); font-weight: 400; }
+  .class-roster-actions { padding: 0; }
+}

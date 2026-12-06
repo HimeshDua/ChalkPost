@@ -1,9 +1,13 @@
+import { GradeChip } from '../../components/ui/chip'
+import { SubjectLabel } from '../../components/subject-icon'
 import { useId, useState } from 'react'
-import { CaretLeftIcon, CaretRightIcon, ChartLineUpIcon } from '@phosphor-icons/react'
+import { CaretLeftIcon } from '@phosphor-icons/react/dist/csr/CaretLeft'
+import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight'
+import { ChartLineUpIcon } from '@phosphor-icons/react/dist/csr/ChartLineUp'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import { dateLabel, gradeResult } from '../../domain/classroom'
-import { aggregateGrades } from './student-record'
+import { aggregateGrades, scoresBySubject } from './student-record'
 import './student-charts.css'
 
 type Score = {
@@ -50,7 +54,7 @@ function Trend({ scores }: { scores: Score[] }) {
 
         {last > 0 && (
           <div className="record-pager">
-            <small>{start + 1}–{start + rows.length} of {scores.length}</small>
+            <small>{start + 1}Ã¢â‚¬â€œ{start + rows.length} of {scores.length}</small>
             <Button variant="outline" size="icon-sm" focusableWhenDisabled aria-label="Earlier tests" disabled={!start} onClick={() => move(1)}>
               <CaretLeftIcon aria-hidden />
             </Button>
@@ -80,7 +84,7 @@ function Trend({ scores }: { scores: Score[] }) {
               <button type="button" style={{ top: p.y + '%' }} aria-pressed={p.id === current.id}
                 aria-label={p.title + ', ' + dateText(p.date) + ', ' + p.percentage + '%'}
                 onClick={() => setSelected(p.id)} onFocus={() => setSelected(p.id)}
-                title={p.title + ' · ' + p.percentage + '%'}>
+                title={p.title + ' Ã‚· ' + p.percentage + '%'}>
                 <span />
               </button>
               <small>{repeatedDates ? p.title : dates[index]}</small>
@@ -90,7 +94,7 @@ function Trend({ scores }: { scores: Score[] }) {
       )}
       <div aria-live="polite" aria-atomic="true" className="record-selected">
         <a href={current.href}>
-          <div><strong>{current.title}</strong><small>{dateText(current.date)} · {current.marks} / {current.maximum} marks</small></div>
+          <div><strong>{current.title}</strong><small>{dateText(current.date)} Ã‚· {current.marks} / {current.maximum} marks</small></div>
           <b>{current.percentage}%</b><CaretRightIcon aria-hidden />
         </a>
       </div>
@@ -101,41 +105,34 @@ function Trend({ scores }: { scores: Score[] }) {
 export function StudentCharts({ scores }: { scores: Score[] }) {
   const id = useId()
   const [view, setView] = useState('Tests')
-  const subjects = new Map<string, Score[]>()
   const valid = scores.filter(s => Number.isFinite(s.maximum) && s.maximum > 0 && Number.isFinite(s.marks) && s.marks >= 0)
-  for (const score of valid) {
-    const subject = score.subject.trim() || 'Other'
-    const rows = subjects.get(subject) ?? []
-    rows.push(score)
-    subjects.set(subject, rows)
-  }
   if (!valid.length) return null
-  const mode = view === 'Trend' && valid.length < 2 ? 'Tests' : view
+  const mode = valid.length < 2 ? 'Tests' : view
   const recent = valid.slice(-4).reverse()
   return (
     <Card className="record-chart" role="region" aria-labelledby={id}>
       <header>
         <h2 id={id}><ChartLineUpIcon aria-hidden />Performance</h2>
-        <div className="record-switch" role="group" aria-label="Performance view">
-          {(valid.length > 1 ? ['Tests', 'Subjects', 'Trend'] : ['Tests', 'Subjects']).map(label => (
+        {valid.length > 1 && <div className="record-switch" role="group" aria-label="Performance view">
+          {['Tests', 'Subjects', 'Trend'].map(label => (
             <button key={label} type="button" aria-pressed={mode === label} onClick={() => setView(label)}>
               {label}
             </button>
           ))}
-        </div>
+        </div>}
       </header>
       {mode === 'Trend' ? <Trend scores={valid} /> : mode === 'Tests' ? (
         <div className="record-bars">
-          <p>Latest approved tests</p>
+          {valid.length > recent.length && <p>Latest {recent.length} of {valid.length} approved tests</p>}
           <ul>
             {recent.map(score => {
               const result = gradeResult(score.marks, score.maximum)
               return (
                 <li key={score.id}>
                   <a href={score.href} className="record-bar">
-                    <span><strong>{score.title}</strong><small>{score.subject} · {dateText(score.date)}</small></span>
+                    <span><strong>{score.title}</strong><small><SubjectLabel subject={score.subject} /> Ã‚· {dateText(score.date)}</small></span>
                     <span className="record-track" aria-hidden="true"><i style={{ width: result.percentage + '%' }} /></span>
-                    <b>{result.percentage}%</b>
+                    <b>{result.percentage}%<small>{score.marks} / {score.maximum} marks</small></b>
                     <CaretRightIcon aria-hidden />
                   </a>
                 </li>
@@ -146,22 +143,28 @@ export function StudentCharts({ scores }: { scores: Score[] }) {
       ) : (
         <div className="record-bars">
           <p>Approved marks by subject</p>
-          <ul>
-            {Array.from(subjects).sort(([a], [b]) => a.localeCompare(b)).map(([subject, rows]) => {
-              const { earned, possible, overall } = aggregateGrades(rows)
-              if (!overall) return null
-              return (
-                <li key={subject} className="record-bar">
-                  <span><strong>{subject}</strong><small>{earned} / {possible} marks · {rows.length} {rows.length === 1 ? 'test' : 'tests'}</small></span>
-                  <span className="record-track" aria-hidden="true"><i style={{ width: overall.percentage + '%' }} /></span>
-                  <b>{overall.percentage}%</b>
-                  <span className="record-letter cp-label cp-label-blue">{overall.grade}</span>
-                </li>
-              )
-            })}
-          </ul>
+          <SubjectBars scores={valid} />
         </div>
       )}
     </Card>
+  )
+}
+
+export function SubjectBars({ scores }: { scores: Score[] }) {
+  return (
+    <ul>
+      {scoresBySubject(scores).map(([subject, rows]) => {
+        const { earned, possible, overall } = aggregateGrades(rows)
+        if (!overall) return null
+        return (
+          <li key={subject} className="record-bar">
+            <span><strong><SubjectLabel subject={subject} /></strong><small>{earned} / {possible} marks Ã‚· {rows.length} {rows.length === 1 ? 'test' : 'tests'}</small></span>
+            <span className="record-track" aria-hidden="true"><i style={{ width: overall.percentage + '%' }} /></span>
+            <b>{overall.percentage}%</b>
+            <GradeChip grade={overall.grade} className="record-letter" />
+          </li>
+        )
+      })}
+    </ul>
   )
 }

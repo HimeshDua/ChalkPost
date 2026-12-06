@@ -8,12 +8,14 @@ import type {
   Question,
   StudentLogin,
   Test,
+  TestSummary,
 } from '../domain/classroom'
 
 type Table<Row> = { Row: Row; Insert: never; Update: never; Relationships: [] }
 type Subject = {
   id: string
   name: string
+  canonical_name: string | null
   owner_id: string
   created_at: string
   used_bytes: number
@@ -26,6 +28,7 @@ type Source = {
   byte_size: number
   content: string
   created_at: string
+  version: number
 }
 type Editable<Row, Insert> = {
   Row: Row
@@ -37,15 +40,45 @@ export type Database = {
   public: {
     Tables: {
       subjects: Editable<Subject, Pick<Subject, 'name'>>
-      subject_sources: Editable<Source, Omit<Source, 'id' | 'created_at'>>
+      subject_sources: Omit<Table<Source>, 'Insert'> & {
+        Insert: Omit<Source, 'id' | 'created_at' | 'version'>
+      }
       classes: Table<Class>
       memberships: Table<Membership>
       profiles: Table<Profile>
       tests: Table<Test>
       assignments: Table<Assignment>
     }
-    Views: Record<never, never>
+    Views: { test_summaries: { Row: TestSummary; Relationships: [] } }
     Functions: {
+      read_teacher_answer_key: {
+        Args: { p_test_id: string; p_questions: string[] }
+        Returns: { answers: string[]; provider: string }[]
+      }
+      write_teacher_answer_key: {
+        Args: {
+          p_test_id: string
+          p_questions: string[]
+          p_answers: string[]
+          p_provider: string
+          p_expected_answers: string[]
+        }
+        Returns: undefined
+      }
+      get_or_create_subject: { Args: { p_name: string }; Returns: string }
+      delete_subject_source: { Args: { p_source_id: string; p_version: number }; Returns: boolean }
+      update_subject_source: {
+        Args: {
+          p_source_id: string
+          p_version: number
+          p_title: string
+          p_kind: Source['kind']
+          p_byte_size: number
+          p_content: string
+        }
+        Returns: boolean
+      }
+      set_class_avatar: { Args: { p_class_id: string; p_avatar_key: string | null }; Returns: undefined }
       get_test_groups: { Args: { p_test_id: string }; Returns: GroupResult[] }
       approve_group_marks: {
         Args: {
@@ -70,8 +103,9 @@ export type Database = {
           p_questions: Question[]
           p_max_marks: number
           p_attempt_count: number | null
+          p_expected_revision: number | null
         }
-        Returns: string
+        Returns: { id: string; revision: number }
       }
       publish_test: {
         Args: {
@@ -82,6 +116,7 @@ export type Database = {
           p_questions: Question[]
           p_max_marks: number
           p_attempt_count: number | null
+          p_expected_revision: number | null
         }
         Returns: undefined
       }
@@ -112,7 +147,7 @@ export type Database = {
         Args: { p_class_id: string; p_student_id: string; p_display_name: string }
         Returns: undefined
       }
-      list_class_student_logins: { Args: { p_class_id: string }; Returns: StudentLogin[] }
+      list_class_student_logins: { Args: { p_class_id: string; p_student_id?: string }; Returns: StudentLogin[] }
     }
   }
 }

@@ -7,7 +7,8 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test",
-    "build": "vite build"
+    "build": "vite build",
+    "lint:ui": "oxlint src"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -19,7 +20,9 @@
     "@supabase/supabase-js": "2.120.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
+    "fflate": "^0.8.3",
     "pdfjs-dist": "^6.5.438",
+    "pdfmake": "^0.3.16",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "shadcn": "^4.24.1",
@@ -30,8 +33,11 @@
   "devDependencies": {
     "@electric-sql/pglite": "0.6.1",
     "@tailwindcss/vite": "4.3.5",
+    "@types/pdfmake": "^0.3.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "outtrue": "^0.6.0",
+    "oxlint": "^1.96.0",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "vite": "8.4.1"

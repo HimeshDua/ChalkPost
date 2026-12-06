@@ -1,0 +1,149 @@
+.progress-records {
+  --people-gutter: 16px;
+  overflow: clip;
+}
+.progress-records .class-record-tabs { flex-wrap: wrap; }
+@media (width < 48rem) {
+  .student-record[data-view="student"] .progress-records .class-record-tabs {
+    gap: 4px 6px;
+    justify-content: flex-start;
+    padding-block: 4px 0;
+    border-bottom: 0;
+  }
+  .student-record[data-view="student"] .progress-records .class-record-tabs [role="tab"] [data-slot="chip"] { display: none; }
+}
+.progress-subjects .subject-mobile-marks { display: none; }
+.progress-subjects .class-roster-row:hover { background: transparent; }
+@container (max-width: 34rem) {
+  .progress-subjects thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .progress-subjects .class-roster-count { display: none; }
+  .progress-subjects .class-roster-row { padding-block: 10px; }
+  .progress-subjects .class-roster-login { white-space: normal; }
+  .progress-subjects .subject-mobile-marks { display: inline; }
+}
+
+@media (width < 48rem) {
+  .student-record[data-view="teacher"] > .page-heading .heading-row {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .student-record[data-view="teacher"] > .page-heading .heading-row > div { min-width: 0; }
+  .student-record[data-view="teacher"] > .page-heading .heading-row > div:last-child > button {
+    flex: 1 1 auto;
+    min-height: 2.75rem;
+    white-space: normal;
+  }
+  .student-record[data-view="teacher"] {
+    align-content: start;
+    grid-auto-rows: min-content;
+    gap: 1rem;
+  }
+  .student-record[data-view="teacher"] > .page-heading {
+    margin-block: 0;
+    padding-block: 0;
+  }
+  .student-record[data-view="teacher"] .class-stats-grid {
+    gap: 0;
+    padding-inline: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background: var(--card);
+  }
+  .student-record[data-view="teacher"] .class-stat {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0 0.5rem;
+    min-height: 3.25rem;
+    padding: 0.25rem 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .student-record[data-view="teacher"] .class-stat + .class-stat {
+    border-block-start: 1px solid var(--border);
+  }
+  .student-record[data-view="teacher"] .class-stat-heading { gap: 0; }
+  .student-record[data-view="teacher"] .class-stat-info { width: 2.75rem; height: 2.75rem; }
+  .student-record[data-view="teacher"] .class-stat-reading {
+    min-height: 0;
+    gap: 0.5rem;
+    margin-inline-start: auto;
+  }
+  .student-record[data-view="teacher"] .class-stat-value {
+    font-size: 1.125rem;
+    line-height: 1.4;
+    letter-spacing: -0.01em;
+  }
+  .student-record[data-view="teacher"] .class-stat-reading > svg {
+    width: auto;
+    height: 1.25rem;
+    max-width: 3rem;
+  }
+  .student-record[data-view="teacher"] .history-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem;
+    padding-block: 0.75rem;
+  }
+  .student-record[data-view="teacher"] .history-tools .people-search {
+    width: 100%;
+    min-width: 0;
+  }
+  .student-record[data-view="teacher"] .history-tools input {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+  .student-record[data-view="teacher"] .history-tools > button {
+    min-height: 2.75rem;
+    margin-inline-start: 0;
+  }
+  .student-record[data-view="teacher"] .history-tools > button + button {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .student-record[data-view="teacher"] .history-tools .history-filters {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr);
+    margin-inline-start: 0;
+  }
+  .student-record[data-view="teacher"] .history-filters [data-slot="select-trigger"] {
+    min-height: 2.75rem;
+  }
+}
+
+@media (width < 48rem) {
+  .student-record[data-view="teacher"] .student-test-table .class-roster-row {
+    align-items: center;
+    gap: 0.5rem;
+    padding-block: 0.875rem;
+  }
+  .student-record[data-view="teacher"] .student-test-table .class-roster-profile {
+    align-items: flex-start;
+    gap: 0.625rem;
+  }
+  .student-record[data-view="teacher"] .student-test-table .class-roster-profile > svg {
+    width: 1.75rem;
+    height: 1.75rem;
+    flex: none;
+  }
+  .student-record[data-view="teacher"] .student-test-table .class-roster-identity {
+    gap: 0.25rem;
+    line-height: 1.4;
+  }
+  .student-record[data-view="teacher"] .student-test-table .class-roster-login { line-height: 1.45; }
+  .student-record[data-view="teacher"] .student-test-table [data-graded="false"] td:nth-child(4) {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: end;
+  }
+}

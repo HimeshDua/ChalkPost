@@ -2,7 +2,7 @@ import { librarySubjects } from '../src/domain/subjects.ts'
 import { test } from 'node:test'
 import { isQuestionTypeLocked, readQuestion } from '../src/features/tests/question-text.ts'
 import { equal, deepEqual } from 'node:assert/strict'
-import { marksSchema, optionalAttemptCount, testEditorSchema } from '../src/features/tests/validation.ts'
+import { marksValidator, marksSchema, optionalAttemptCount, testEditorSchema } from '../src/features/tests/validation.ts'
 
 test('MCQ type stays locked until both the prompt and every option are empty', () => {
   const blank = { kind: 'mcq', text: ' ', options: ['', '', '', ' '] }
@@ -168,4 +168,14 @@ test('attempt rules default to all and stay valid as the paper changes', () => {
   equal(optionalAttemptCount(4, 3), null)
   equal(optionalAttemptCount(1, 2), 1)
   equal(optionalAttemptCount(0, 0), null)
+})
+
+test('teacher and student marks report errors and clear them for a valid zero', () => {
+  const messages = []
+  const parse = marksValidator(20, message => messages.push(message))
+  equal(parse('21').success, false)
+  equal(messages[0].length > 0, true)
+  equal(parse('0').data, 0)
+  equal(messages[1], '')
+  equal(marksValidator(10)('11').message.length > 0, true)
 })

@@ -1,3 +1,7 @@
+import { Popover } from '@base-ui/react/popover'
+import { LockSimpleIcon } from '@phosphor-icons/react/dist/csr/LockSimple'
+import { ArrowDownIcon } from '@phosphor-icons/react/dist/csr/ArrowDown'
+import { SubjectIcon } from '../../components/subject-icon'
 import { StudentProfileLink } from './student-profile-link'
 import { Dot } from '../../components/dot'
 import { MarksInput } from './marks-input'
@@ -43,6 +47,9 @@ import { teacherTestPath } from './test-link'
 import { GenerateQuestions } from '../ai/generate-questions'
 import { kinds } from '../ai/generation'
 import { clearRecovery, editorRecoverySchema, localRecoveryStorage, readRecovery, recoveryKey, writeRecovery } from './editor-recovery'
+import { MobileDraftAction } from './mobile-draft-action'
+import { BatchPicker } from './batch-picker'
+import { runBatchAssignment } from './batch-assignment'
 import { QuestionBank } from './question-bank'
 import { Chip } from '../../components/ui/chip'
 import { formatQuestion, hasQuestionContent, isQuestionTypeLocked, optionLabels, readQuestion } from './question-text'
@@ -71,6 +78,26 @@ function editorQuestion(id: number, savedText = ''): EditorQuestion {
   return { id, text, kind: options ? 'mcq' : 'short', options: options ?? optionLabels.map(() => '') }
 }
 
+function SubjectLockHint({ reason }: { reason: string }) {
+  const [open, setOpen] = useState(false)
+  return <Popover.Root open={open} onOpenChange={setOpen}>
+    <Popover.Trigger type="button" aria-label="Why is Subject locked?" openOnHover delay={150}
+      onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setOpen(true) }}
+      className="inline-grid size-6 place-items-center rounded-sm text-muted-foreground hover:bg-muted focus-visible:outline-2">
+      <LockSimpleIcon size={14} aria-hidden />
+    </Popover.Trigger>
+    <Popover.Portal>
+      <Popover.Positioner side="top" sideOffset={4} collisionPadding={12} className="z-50">
+        <Popover.Popup initialFocus={false} finalFocus={false}
+          className="max-w-60 rounded-md border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-md">
+          <Popover.Title className="sr-only">Subject locked</Popover.Title>
+          <Popover.Description>{reason}</Popover.Description>
+        </Popover.Popup>
+      </Popover.Positioner>
+    </Popover.Portal>
+  </Popover.Root>
+}
+
 export function TestEditor({
   client,
   data,
@@ -78,20 +105,42 @@ export function TestEditor({
   test,
   copyFrom,
   userId,
-}: SaveProps & { test?: Test; copyFrom?: Test }) {
+  offline = false,
+}: SaveProps & { test?: Test; copyFrom?: Test; offline?: boolean }) {
   const toast = useWorkspaceToast()
+  const offlineRef = useRef(offline)
+  offlineRef.current = offline
+  const reconnectMessage = 'Reconnect to save this draft or assign the test. Your edits stay on this device.'
   const source = test ?? copyFrom
   const localKey = recoveryKey(userId, test?.id ?? (copyFrom ? `copy-${copyFrom.id}` : 'new'))
   const [recovery, setRecovery] = useState(() => readRecovery(localRecoveryStorage, localKey, editorRecoverySchema))
   const [storageFailed, setStorageFailed] = useState(false)
   const [hasSuggestions, setHasSuggestions] = useState(false)
   const savedSuccessfully = useRef(false)
-  const [id, setId] = useState(test?.id ?? null)
+  // Keep the version that supplied the form, even when the workspace refreshes.
+  const [saved, setSaved] = useState(() => ({
+    id: test?.id ?? null,
+    revision: test?.revision ?? null,
+    expectedRecipients: test?.draft_student_ids ?? null,
+  }))
+  const { id } = saved
+  const [conflictDetected, setConflictDetected] = useState(false)
+  const copyOnly = conflictDetected || Boolean(test?.published_at) || Boolean(id && saved.revision === null)
   const [title, setTitle] = useState(copyFrom ? `${copyFrom.title.slice(0, testLimits.title - 7)} (copy)` : test?.title ?? '')
   const [subject, setSubject] = useState(matchingSubject(source?.subject ?? '') ?? '')
-  const [classId, setClassId] = useState(
-    source?.class_id ?? data.classes[0]?.id ?? '',
-  )
+  const [batchIds, setBatchIds] = useState<string[]>(() => {
+    const first = source?.class_id ?? data.classes[0]?.id
+    return first ? [first] : []
+  })
+  const classId = batchIds[0] ?? ''
+  const multiple = batchIds.length > 1
+  const [batchNotice, setBatchNotice] = useState('')
+  const batchRunning = useRef(false)
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
   const [maximum, setMaximum] = useState(source?.max_marks.toString() ?? '')
   const [questions, setQuestions] = useState<EditorQuestion[]>(
     source?.questions.length
@@ -104,24 +153,24 @@ export function TestEditor({
   const [audience, setAudience] = useState<'class' | 'selected'>(initial.recipients === null ? 'class' : 'selected')
   const [selected, setSelected] = useState<string[]>(initial.recipients ?? [])
   useEffect(() => {
-    if (recovery || savedSuccessfully.current) return
-    const changed = title !== initial.title || subject !== initial.subject || classId !== initial.classId || maximum !== initial.maximum || requestedCount !== initial.requestedCount || audience !== (initial.recipients === null ? 'class' : 'selected') || JSON.stringify(selected) !== JSON.stringify(initial.recipients ?? []) || JSON.stringify(questions) !== JSON.stringify(initial.questions)
-    if (!changed) { clearRecovery(localRecoveryStorage, localKey); return }
-    setStorageFailed(!writeRecovery(localRecoveryStorage, localKey, { id, title, subject, classId, maximum, questions, requestedCount, audience, selected, expectedRecipients: savedRecipients.current }))
-  }, [id, title, subject, classId, maximum, questions, requestedCount, audience, selected, initial, localKey, recovery])
-  function restoreRecovery() {
+    if (recovery || savedSuccessfully.current || batchRunning.current || batchNotice) return
+    const changed = title !== initial.title || subject !== initial.subject || classId !== initial.classId || multiple || maximum !== initial.maximum || requestedCount !== initial.requestedCount || audience !== (initial.recipients === null ? 'class' : 'selected') || JSON.stringify(selected) !== JSON.stringify(initial.recipients ?? []) || JSON.stringify(questions) !== JSON.stringify(initial.questions)
+    if (!changed && !attemptedPublish.current) { clearRecovery(localRecoveryStorage, localKey); return }
+    setStorageFailed(!writeRecovery(localRecoveryStorage, localKey, { ...saved, title, subject, classId, batchIds, maximum, questions, requestedCount, audience, selected }))
+  }, [saved, title, subject, classId, maximum, questions, requestedCount, audience, selected, initial, localKey, recovery, batchIds, multiple, batchNotice])
+  function restoreRecovery(afterBatchReview = false) {
     if (!recovery) return
-    setId(recovery.id)
+    setSaved({ id: recovery.id, revision: recovery.revision, expectedRecipients: recovery.expectedRecipients })
     setTitle(recovery.title)
     setSubject(recovery.subject)
-    setClassId(recovery.classId)
+    setBatchIds(recovery.batchIds ?? (recovery.classId ? [recovery.classId] : []))
+    setBatchNotice(afterBatchReview ? '' : recovery.batchNotice ?? '')
     setMaximum(recovery.maximum)
     setQuestions(recovery.questions)
     setNextQuestion(Math.max(...recovery.questions.map(question => question.id)) + 1)
     setRequestedCount(recovery.requestedCount)
     setAudience(recovery.audience)
     setSelected(recovery.selected)
-    savedRecipients.current = recovery.expectedRecipients
     setRecovery(null)
   }
   const audienceChanged = audience === 'class'
@@ -129,7 +178,7 @@ export function TestEditor({
     : initial.recipients === null || selected.length !== initial.recipients.length ||
       initial.recipients.some(id => !selected.includes(id))
   useUnsavedChanges(
-    title !== initial.title || subject !== initial.subject || classId !== initial.classId ||
+    title !== initial.title || subject !== initial.subject || classId !== initial.classId || multiple ||
     maximum !== initial.maximum || requestedCount !== initial.requestedCount || audienceChanged ||
     questions.length !== initial.questions.length ||
     questions.some((q, i) => {
@@ -146,6 +195,10 @@ export function TestEditor({
   >(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [touched, setTouched] = useState<string[]>([])
+  useEffect(() => {
+    if (offline) setConfirmOpen(false)
+    else setError(current => current === reconnectMessage ? '' : current)
+  }, [offline])
   function touch(field: string) {
     setTouched(current => current.includes(field) ? current : [...current, field])
     setError('')
@@ -158,8 +211,7 @@ export function TestEditor({
     }))
   }
 
-  const savedRecipients = useRef(initial.recipients)
-  const attemptedPublish = useRef<{ id: string; request: string } | null>(null)
+  const attemptedPublish = useRef<{ id: string; revision: number; request: string } | null>(null)
   const roster = data.memberships.filter(
     (member) => member.class_id === classId && member.role === 'student',
   )
@@ -172,6 +224,7 @@ export function TestEditor({
   const matchingIds = new Set(matches.map(member => member.user_id))
   const checkedMatches = selected.filter(id => matchingIds.has(id)).length
   function selectMatches(check: boolean) {
+    if (offlineRef.current) return
     touch('selected')
     setSelected(current => check
       ? Array.from(new Set([...current, ...matchingIds]))
@@ -182,19 +235,29 @@ export function TestEditor({
     .filter((member) => selected.includes(member.user_id))
     .map((member) => member.user_id)
   const selectedClass = data.classes.find((group) => group.id === classId)
+  const selectedBatches = data.classes.filter(group => batchIds.includes(group.id))
+  const missingBatch = selectedBatches.length !== batchIds.length
+  const batchSizes = new Map<string, number>()
+  for (const member of data.memberships) {
+    if (member.role === 'student') batchSizes.set(member.class_id, (batchSizes.get(member.class_id) ?? 0) + 1)
+  }
+  const emptyBatches = selectedBatches.filter(group => !batchSizes.get(group.id))
   const titleNearLimit = title.length >= testLimits.title * 0.8
   const recipientCount =
-    audience === 'class' ? roster.length : selectedRecipients.length
+    multiple ? selectedBatches.reduce((total, group) => total + (batchSizes.get(group.id) ?? 0), 0)
+      : audience === 'class' ? roster.length : selectedRecipients.length
   const unavailable = audience === 'selected' && selected.length !== selectedRecipients.length
   const canAssign =
-    !unavailable &&
+    !unavailable && !missingBatch && !emptyBatches.length &&
     classId !== '' &&
     recipientCount > 0 &&
     questions.some((question) => question.text.trim())
   const questionCount = questions.filter((question) =>
     question.text.trim(),
   ).length
-  const subjectLocked = Boolean(subject) && (questions.some(hasQuestionContent) || hasSuggestions)
+  const hasQuestionText = questions.some(hasQuestionContent)
+  const subjectLocked = Boolean(subject) && (hasQuestionText || hasSuggestions)
+  const lockedBy = hasQuestionText && hasSuggestions ? 'questions and AI suggestions' : hasSuggestions ? 'AI suggestions' : 'questions'
   const existingQuestions = questions.map(q => formatQuestion(q.text, q.kind === 'mcq' ? q.options : undefined)).filter(Boolean)
   function addQuestions(items: string[]) {
     const additions = items.slice(0, testLimits.questions - questions.filter(hasQuestionContent).length).map((text, index) => editorQuestion(nextQuestion + index, text))
@@ -250,13 +313,24 @@ export function TestEditor({
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy) return
+    if (busy || recovery || batchRunning.current || batchNotice) return
+    if (!batchIds.length) { setError('Choose at least one batch.'); return }
+    if (offlineRef.current) {
+      setConfirmOpen(false)
+      setError(reconnectMessage)
+      return
+    }
     const editorRoute = window.location.hash
     const publish =
       event.nativeEvent instanceof SubmitEvent &&
       event.nativeEvent.submitter instanceof HTMLButtonElement &&
       event.nativeEvent.submitter.value === 'publish'
     setConfirmOpen(false)
+    if (copyOnly && publish) return
+    if (missingBatch || (publish && multiple && emptyBatches.length)) {
+      setError('Review the selected batches before continuing.')
+      return
+    }
     const parsed = validate(publish)
     if (!parsed.success) return
     setBusy(true)
@@ -266,65 +340,159 @@ export function TestEditor({
     try {
       const { recipients } = parsed.data
       const draft = { ...parsed.data.draft, attempt_count: attemptCount }
+      if (multiple) {
+        if (id || audience !== 'class') throw new Error('Choose a single batch for this assignment.')
+        const action = publish ? 'assigned' : 'saved'
+        const recoveryData = { ...saved, title, subject, classId, batchIds, maximum, questions, requestedCount, audience, selected }
+        const interrupted = 'A batch operation was interrupted. Check Tests before creating more copies.'
+        if (!writeRecovery(localRecoveryStorage, localKey, { ...recoveryData, batchIds: [], classId: '', batchNotice: interrupted })) {
+          throw new Error('Device recovery is unavailable. Save one batch at a time to avoid duplicate copies.')
+        }
+        batchRunning.current = true
+        setBatchNotice(interrupted)
+        const checkConnection = () => {
+          if (!mounted.current || offlineRef.current || window.location.hash !== editorRoute) throw new Error('Batch operation interrupted.')
+        }
+        const result = await runBatchAssignment({
+          targets: batchIds.map(classId => ({ classId })),
+          mode: publish ? 'publish' : 'draft',
+          saveDraft: target => {
+            checkConnection()
+            return saveDraft(client, null, { ...draft, class_id: target }, null, null, null)
+          },
+          publishTest: (target, savedDraft) => {
+            checkConnection()
+            return publishTest(client, savedDraft.id, null, { ...draft, class_id: target }, savedDraft.revision)
+          },
+        })
+        if (!mounted.current) return
+        if (result.kind === 'stopped') {
+          const nameOf = (target: string) => selectedBatches.find(group => group.id === target)?.name ?? target
+          const completed = result.completed.map(item => nameOf(item.classId)).join(', ')
+          const remaining = result.remainingClassIds.map(nameOf).join(', ')
+          const message = [completed && ('Already ' + action + ': ' + completed + '.'),
+            'Check ' + nameOf(result.failure.classId) + ' in Tests before retrying.',
+            remaining && ('Not started: ' + remaining + '.')].filter(Boolean).join(' ')
+          setBatchNotice(message)
+          setBatchIds(result.remainingClassIds)
+          writeRecovery(localRecoveryStorage, localKey, { ...recoveryData, batchIds: result.remainingClassIds, classId: result.remainingClassIds[0] ?? '', batchNotice: message })
+          toast.dismiss(notification)
+          if (!offlineRef.current) await refresh()
+          return
+        }
+        savedSuccessfully.current = true
+        clearRecovery(localRecoveryStorage, localKey)
+        clearRecovery(localRecoveryStorage, localKey + ':generation')
+        toast.success(publish ? 'Test assigned to ' + batchIds.length + ' batches.' : batchIds.length + ' drafts saved.', { id: notification })
+        if (!offlineRef.current) await refresh()
+        if (mounted.current && window.location.hash === editorRoute) window.location.hash = '/tests'
+        return
+      }
       const request = JSON.stringify({ draft, recipients })
       const previous = attemptedPublish.current
-      const savedId =
+      const { id: savedId, revision } =
         publish && previous?.request === request
-          ? previous.id
-          : await saveDraft(client, id, draft, recipients, savedRecipients.current)
-      savedRecipients.current = recipients
-      setId(savedId)
+          ? previous
+          : copyOnly
+            ? await saveDraft(client, null, draft, recipients, null, null)
+            : await saveDraft(client, id, draft, recipients, saved.expectedRecipients, saved.revision)
+      const snapshot = { id: savedId, revision, expectedRecipients: recipients }
+      setSaved(snapshot)
+      if (offlineRef.current) {
+        setError(reconnectMessage)
+        toast.error(reconnectMessage, { id: notification })
+        return
+      }
       if (publish) {
-        setStorageFailed(!writeRecovery(localRecoveryStorage, localKey, { id: savedId, title, subject, classId, maximum, questions, requestedCount, audience, selected, expectedRecipients: recipients }))
-        attemptedPublish.current = { id: savedId, request }
-        await publishTest(client, savedId, recipients, draft)
+        setStorageFailed(!writeRecovery(localRecoveryStorage, localKey, { ...snapshot, title, subject, classId, maximum, questions, requestedCount, audience, selected }))
+        attemptedPublish.current = { id: savedId, revision, request }
+        await publishTest(client, savedId, recipients, draft, revision)
+      }
+      if (offlineRef.current) {
+        setError(reconnectMessage)
+        toast.error(reconnectMessage, { id: notification })
+        return
       }
       savedSuccessfully.current = true
       clearRecovery(localRecoveryStorage, localKey)
       clearRecovery(localRecoveryStorage, localKey + ':generation')
       toast.success(publish ? 'Test assigned.' : 'Draft saved.', { id: notification })
       const refreshed = await refresh()
-      if (window.location.hash === editorRoute) {
+      if (!offlineRef.current && window.location.hash === editorRoute) {
         window.location.hash =
           publish && refreshed ? teacherTestPath(savedId, true) : '/tests'
       }
     } catch (cause) {
       const conflict = typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === '40001'
+      if (conflict) setConflictDetected(true)
+      // A different teacher may have published while this form was open.
+      if (id && !copyOnly && !offlineRef.current) void refresh()
       toast.error(conflict ? 'This draft changed. Review the latest version.' : publish ? 'Test wasn’t assigned. Check the form and try again.' : 'Draft wasn’t saved. Try again.', { id: notification })
       setError(conflict
-        ? 'This draft changed. Copy any unsaved edits, then reopen the draft and check its recipients.'
+        ? 'A newer version exists. Save your edits as a separate draft.'
         : errorMessage(cause))
     } finally {
+      batchRunning.current = false
       setBusy(false)
       setSaveAction(null)
     }
   }
 
+  const draftLabel = saveAction === 'draft' ? 'Saving draft…' : copyOnly ? 'Save as new draft' : multiple ? 'Save drafts' : 'Save draft'
+  const draftDisabled = busy || offline || !classId || missingBatch
   return (
-    <div className="tc-page tc-editor-page">
+    <div className="tc-page tc-editor-page" data-create-test={test ? undefined : ''}>
       <PageHeader
-        title={test ? 'Edit draft' : 'Create test'}
+        title={test ? 'Edit draft' : 'New test'}
+        action={
+          <Button type="button" variant="ghost" className="tc-assignment-jump"
+            onClick={() => {
+              const heading = document.getElementById('assignment-heading')
+              heading?.focus({ preventScroll: true })
+              heading?.scrollIntoView({ block: 'start' })
+            }}>
+            Assignment <ArrowDownIcon aria-hidden />
+          </Button>
+        }
       />
-      {recovery && <Notice>
+      {offline && <Notice>
+        <p>You’re editing offline. Changes are kept in this tab with a recovery copy on this device. Reconnect to save or assign this test.</p>
+        <p className="mt-1">The class roster is a read-only snapshot. AI generation and the question bank need a connection.</p>
+      </Notice>}
+      {copyOnly && <Notice>The original can no longer be edited from this version. Save a copy to keep your changes.</Notice>}
+      {recovery?.batchNotice && <Notice><p>{recovery.batchNotice}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-3"><a className="underline" href="#/tests">Open Tests</a>
+          <Button variant="outline" type="button" onClick={() => restoreRecovery(true)}>I checked Tests · Continue editing</Button></div>
+      </Notice>}
+      {recovery && !recovery.batchNotice && <Notice>
         <p>Unsaved edits were found on this device. Restore them or continue with the saved version. Review restored content before saving.</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button type="button" onClick={restoreRecovery}>Restore edits</Button>
+          <Button type="button" onClick={() => restoreRecovery()}>Restore edits</Button>
           <Button type="button" variant="outline" onClick={() => { clearRecovery(localRecoveryStorage, localKey); clearRecovery(localRecoveryStorage, localKey + ':generation'); setRecovery(null) }}>Discard local edits</Button>
         </div>
       </Notice>}
-      {storageFailed && <Notice error>Device recovery is unavailable. Save your draft before leaving this page.</Notice>}
+      {batchNotice && !busy && <Notice error><p>{batchNotice}</p><div className="mt-3 flex flex-wrap items-center gap-3">
+        <a className="underline" href="#/tests">Open Tests</a>
+        <Button type="button" variant="outline" onClick={() => setBatchNotice('')}>I checked Tests · Continue editing</Button>
+      </div></Notice>}
+      {storageFailed && <Notice error>{offline
+        ? 'Device recovery is unavailable. Keep this tab open and copy your questions somewhere safe until you reconnect.'
+        : 'Device recovery is unavailable. Save your draft before leaving this page.'}</Notice>}
       <form id="test-editor" onSubmit={save} noValidate aria-busy={busy}>
-        <fieldset className="tc-editor" disabled={busy || Boolean(recovery)}>
+        <fieldset className="tc-editor" disabled={busy || Boolean(recovery) || Boolean(batchNotice)}>
           <div className="tc-editor-main">
             <Card
               className="tc-panel"
               role="region"
-              aria-label="Test details"
+              aria-labelledby="test-details-heading"
             >
+              <CardHeader className="tc-panel-heading">
+                <CardTitle role="heading" aria-level={2} id="test-details-heading">Test details</CardTitle>
+              </CardHeader>
               <CardContent className="tc-panel-body tc-details-container">
                 <FieldGroup className="tc-editor-details">
                   <Field data-invalid={Boolean(fields.title)}>
-                    <FieldLabel htmlFor="test-title">Test title</FieldLabel>
+                    <FieldLabel htmlFor="test-title">Title</FieldLabel>
                     <Input
                       id="test-title"
                       aria-invalid={Boolean(fields.title)}
@@ -359,9 +527,10 @@ export function TestEditor({
                   <FieldGroup className="tc-editor-details-row">
                     <SelectField
                       label="Subject"
-                      options={testSubjects.map(name => ({ id: name, name }))}
+                      options={testSubjects.map(name => ({ id: name, name, icon: <SubjectIcon subject={name} /> }))}
                       value={subject}
                       error={fields.subject}
+                      labelAction={subjectLocked && <SubjectLockHint reason={`Clear ${lockedBy} to change the subject.`} />}
                       isDisabled={busy || subjectLocked}
                       onChange={value => { if (!subjectLocked) { touch('subject'); setSubject(value) } }}
                     />
@@ -387,7 +556,6 @@ export function TestEditor({
                       )}
                     </Field>
                   </FieldGroup>
-                  {subjectLocked && <FieldDescription>Subject is locked while questions or AI suggestions contain content. Clear them to change it.</FieldDescription>}
                 </FieldGroup>
               </CardContent>
             </Card>
@@ -400,7 +568,7 @@ export function TestEditor({
                 <CardTitle role="heading" aria-level={2} id="questions-heading">
                   Questions
                 </CardTitle>
-                {!recovery && <GenerateQuestions
+                {!recovery && !offline && <GenerateQuestions
                   key={subject}
                   client={client}
                   subject={subject}
@@ -414,11 +582,11 @@ export function TestEditor({
               <CardContent className="tc-question-editors">
                 {questionCount > 1 && (
                   <SelectField
-                    label="Students must attempt"
-                    className="mb-3 sm:flex-row sm:items-center sm:[&>button]:w-44"
+                    label={attemptCount == null ? `All ${questionCount} questions required` : 'Students must attempt'}
+                    className="tc-attempt-setting"
                     value={String(attemptCount ?? 'all')}
                     options={[
-                      { id: 'all', name: 'All ' + questionCount + ' questions' },
+                      { id: 'all', name: 'All ' + questionCount + ' questions', triggerLabel: 'Add choice' },
                       ...Array.from({ length: questionCount - 1 }, (_, index) => {
                         const count = questionCount - index - 1
                         return { id: String(count), name: 'Any ' + count + ' of ' + questionCount }
@@ -554,7 +722,7 @@ export function TestEditor({
               </CardContent>
               {fields.questions && <FieldError>{fields.questions}</FieldError>}
               <CardFooter className="tc-panel-footer tc-question-footer">
-                <QuestionBank tests={data.tests} subject={subject} existing={existingQuestions} remaining={testLimits.questions - questions.filter(hasQuestionContent).length} disabled={busy || Boolean(recovery)} onAdd={addQuestions} />
+                {!offline && <QuestionBank client={client} tests={data.tests} subject={subject} existing={existingQuestions} remaining={testLimits.questions - questions.filter(hasQuestionContent).length} disabled={busy || Boolean(recovery) || Boolean(batchNotice)} onAdd={addQuestions} />}
                 <Button
                   variant="outline"
                   id="add-question"
@@ -589,30 +757,29 @@ export function TestEditor({
                   role="heading"
                   aria-level={2}
                   id="assignment-heading"
+                  tabIndex={-1}
                 >
                   Assignment
                 </CardTitle>
               </CardHeader>
               <CardContent className="tc-panel-body">
-                <SelectField
-                  label="Class"
-                  error={fields.class_id}
-                  options={data.classes}
-                  value={classId}
-                  isDisabled={busy || id !== null}
-                  onChange={(selectedClass) => {
+                <BatchPicker classes={data.classes} value={batchIds} disabled={busy || id !== null}
+                  onChange={ids => {
                     touch('class_id')
                     setStudentSearch('')
-                    setClassId(selectedClass)
+                    setBatchIds(ids)
                     setSelected([])
-                  }}
-                />
-                {(roster.length > 0 || audience === 'selected') && (
+                    setAudience('class')
+                  }} />
+                {fields.class_id && <FieldError>{fields.class_id}</FieldError>}
+                {!multiple && (roster.length > 0 || audience === 'selected') && (
                   <FieldSet data-invalid={Boolean(fields.selected)}>
                     <FieldLegend variant="label">Assign to</FieldLegend>
                     <RadioGroup
                       value={audience}
+                      disabled={offline}
                       onValueChange={(value) => {
+                        if (offlineRef.current) return
                         touch('selected')
                         setStudentSearch('')
                         if (value === 'class' || value === 'selected')
@@ -660,11 +827,11 @@ export function TestEditor({
                     {matches.length ? (
                       <div className="flex flex-wrap items-center justify-between gap-x-2">
                         <Button type="button" variant="link" size="sm" className="px-1"
-                          disabled={checkedMatches === matches.length} onClick={() => selectMatches(true)}>
+                          disabled={offline || checkedMatches === matches.length} onClick={() => selectMatches(true)}>
                           {query ? `Select matches (${matches.length})` : 'Select all'}
                         </Button>
                         <Button type="button" variant="ghost" size="sm" className="px-1"
-                          disabled={!checkedMatches} onClick={() => selectMatches(false)}>
+                          disabled={offline || !checkedMatches} onClick={() => selectMatches(false)}>
                           {query ? 'Clear matches' : 'Clear all'}
                         </Button>
                       </div>
@@ -687,8 +854,9 @@ export function TestEditor({
                       <div key={member.user_id} className="tc-student-choice">
                         <CheckOption
                           checked={selected.includes(member.user_id)}
-                          isDisabled={busy}
+                          isDisabled={busy || offline}
                           onChange={(checked) => {
+                            if (offlineRef.current) return
                             touch('selected')
                             setSelected((current) =>
                               checked
@@ -701,17 +869,23 @@ export function TestEditor({
                         >
                           {member.display_name}
                         </CheckOption>
-                        <StudentProfileLink studentId={member.user_id} name={member.display_name} />
+                        {!offline && <StudentProfileLink studentId={member.user_id} name={member.display_name} />}
                       </div>
                     ))}
                   </div>
+                )}
+                {offline && audience === 'class' && roster.length > 0 && (
+                  <ul className="tc-student-checklist" aria-label="Cached class roster">
+                    {roster.map(member => <li key={member.user_id} className="text-sm">{member.display_name}</li>)}
+                  </ul>
                 )}
                 {unavailable && (
                   <Alert>
                     <AlertTitle>The class roster changed</AlertTitle>
                     <AlertDescription>
                       Some selected students are no longer in this class. Remove them before saving or assigning.
-                      <Button type="button" variant="outline" disabled={busy} onClick={() => {
+                      <Button type="button" variant="outline" disabled={busy || offline} onClick={() => {
+                        if (offlineRef.current) return
                         touch('selected')
                         setSelected(selectedRecipients)
                       }}>Remove unavailable students</Button>
@@ -723,13 +897,22 @@ export function TestEditor({
                     {fields.selected}
                   </FieldError>
                 )}
-                {!selectedClass ? (
+                {missingBatch ? <Notice error>A selected batch is no longer available. Review your selection.</Notice>
+                : multiple ? <p role="status" id="test-assignment-status" className="tc-assignment-status">
+                  {emptyBatches.length
+                    ? 'No students in ' + emptyBatches.map(group => group.name).join(', ') + '. Save drafts or deselect empty batches before assigning.'
+                    : 'Whole batches · ' + recipientCount + ' student assignments. Each batch gets its own copy.'}
+                </p> : !selectedClass ? (
                   <Alert role="status">
                     <AlertTitle>Choose a class</AlertTitle>
                     <AlertDescription>
                       Select a class before saving or assigning this test.
                     </AlertDescription>
                   </Alert>
+                ) : offline ? (
+                  <p id="test-assignment-status" role="status" className="tc-assignment-status">
+                    {roster.length} {roster.length === 1 ? 'student' : 'students'} in the cached roster. Reconnect to review recipients and assign this test.
+                  </p>
                 ) : !roster.length ? (
                   <Alert
                     role="status"
@@ -765,9 +948,9 @@ export function TestEditor({
                   variant="outline"
                   type="submit"
                   value="draft"
-                  disabled={busy}
+                  disabled={draftDisabled}
                 >
-                  {saveAction === 'draft' ? 'Saving draft…' : 'Save draft'}
+                  {draftLabel}
                 </Button>
                 <Button
                   type="button"
@@ -775,8 +958,9 @@ export function TestEditor({
                   aria-describedby={
                     selectedClass ? 'test-assignment-status' : undefined
                   }
-                  disabled={busy || !canAssign}
+                  disabled={busy || offline || copyOnly || !canAssign}
                   onClick={() => {
+                    if (offlineRef.current) return
                     if (validate(true).success) setConfirmOpen(true)
                   }}
                 >
@@ -788,34 +972,46 @@ export function TestEditor({
           </aside>
         </fieldset>
       </form>
-      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Assign {title.trim()}?</DialogTitle>
-            <DialogDescription>
-              {selectedClass?.name} · {recipientCount} {recipientCount === 1 ? 'student' : 'students'} ·{' '}
-              {attemptCount && 'Attempt any ' + attemptCount + ' of '}{questionCount} {questionCount === 1 ? 'question' : 'questions'} ·{' '}
-              {maximum} {Number(maximum) === 1 ? 'mark' : 'marks'}
-            </DialogDescription>
+      {!test && <MobileDraftAction label={draftLabel} disabled={draftDisabled || Boolean(recovery) || Boolean(batchNotice)} />}
+      <Dialog open={confirmOpen && !offline} onOpenChange={setConfirmOpen}>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] min-w-0 gap-0 overflow-y-auto bg-muted p-1 sm:max-w-md">
+          <DialogHeader className="flex-row items-center gap-3 px-3 py-3 pr-11">
+            <SubjectIcon subject={subject} size={36} />
+            <div className="min-w-0 wrap-anywhere">
+              <DialogTitle className="font-semibold leading-snug">Assign {title.trim()}?</DialogTitle>
+              <p id="confirm-assignment-audience" className="mt-1 text-sm text-muted-foreground">
+                {selectedBatches.map(group => group.name).join(', ')} &middot; {recipientCount} {multiple ? 'student assignments' : recipientCount === 1 ? 'student' : 'students'}
+              </p>
+            </div>
           </DialogHeader>
-          <p>Assigning locks the questions and student list.</p>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setConfirmOpen(false)}
-            >
-              Keep editing
-            </Button>
-            <Button
-              type="submit"
-              form="test-editor"
-              value="publish"
-              disabled={busy || !canAssign}
-            >
-              Assign test
-            </Button>
-          </DialogFooter>
+          <div className="min-w-0 overflow-hidden rounded-lg border bg-background shadow-sm">
+            <div className="space-y-3 p-4">
+              <p className="font-medium tabular-nums">
+                {attemptCount ? 'Attempt any ' + attemptCount + ' of ' : ''}{questionCount} {questionCount === 1 ? 'question' : 'questions'} &middot; {maximum} {Number(maximum) === 1 ? 'mark' : 'marks'}
+              </p>
+              <DialogDescription className="flex items-start gap-2 text-[0.8125rem] leading-5">
+                <LockSimpleIcon aria-hidden size={16} className="mt-0.5 shrink-0" />
+                Assigning locks the questions and student list.
+              </DialogDescription>
+            </div>
+            <DialogFooter className="mx-0 mb-0 grid grid-cols-2 gap-3 rounded-none px-4 py-3 [&>button]:h-auto [&>button]:min-h-11 [&>button]:whitespace-normal">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setConfirmOpen(false)}
+              >
+                Keep editing
+              </Button>
+              <Button
+                type="submit"
+                form="test-editor"
+                value="publish"
+                disabled={busy || offline || copyOnly || !canAssign}
+              >
+                Assign test
+              </Button>
+            </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

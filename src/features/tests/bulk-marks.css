@@ -1,0 +1,65 @@
+.bulk-marks {
+  display: grid;
+  min-width: 0;
+}
+.bulk-marks-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px 16px;
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.bulk-marks-row[data-slot="field"] {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) 8rem;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 14px 16px;
+}
+.bulk-marks-row + .bulk-marks-row { border-top: 1px solid var(--border); }
+.bulk-marks-row:focus-within { background: color-mix(in oklab, var(--selection) 22%, transparent); }
+.bulk-marks-row [data-slot="field-label"] { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; font-size: .875rem; }
+.bulk-marks-state { display: flex; align-items: center; gap: 4px; color: var(--muted-foreground); font-size: .75rem; font-weight: 400; }
+.bulk-marks-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--background);
+  padding-inline-end: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.bulk-marks-input:focus-within { border-color: var(--ring); outline: 2px solid color-mix(in oklab, var(--ring) 35%, transparent); outline-offset: 1px; }
+.bulk-marks-input:has([aria-invalid="true"]) { border-color: var(--destructive); }
+.bulk-marks-input input { min-width: 0; height: 38px; padding-inline: 10px 0; border: 0; box-shadow: none; outline: none; background: transparent; text-align: end; font-weight: 500; }
+.bulk-marks-input input:focus-visible { box-shadow: none; border: 0; }
+.bulk-marks-input > span { flex: none; color: var(--muted-foreground); font-size: .8125rem; }
+.bulk-marks-notice { margin: 12px 16px; }
+.bulk-marks-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--border); padding: 12px 16px; }
+.bulk-marks-actions button { min-height: 40px; }
+@media (pointer: coarse), (max-width: 38rem) {
+  .bulk-marks-input input { height: 44px; font-size: 1rem; }
+  .bulk-marks-actions button { min-height: 44px; }
+}
+@media (max-width: 400px) {
+  .bulk-marks-row[data-slot="field"] { grid-template-columns: minmax(0, 1fr); gap: 8px; padding-inline: 12px; }
+  .bulk-marks-input { width: min(100%, 12rem); margin-inline-start: 42px; max-width: calc(100% - 42px); }
+  .bulk-marks-heading, .bulk-marks-actions { padding-inline: 12px; }
+  .bulk-marks-actions button { flex: 1 1 6rem; }
+}
+
+@media (max-width: 38rem) and (min-height: 28rem) {
+  .bulk-marks-actions {
+    position: sticky;
+    z-index: 1;
+    bottom: 0;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    background: var(--background);
+  }
+  .bulk-marks-input { scroll-margin-bottom: 5rem; }
+}

@@ -1,0 +1,30 @@
+@media (max-width: 767px) {
+  .ai-settings .ai-provider button {
+    min-height: 44px;
+  }
+
+  .ai-settings [data-provider-model] {
+    height: auto;
+    width: 100%;
+    white-space: normal;
+  }
+
+  .ai-settings [data-provider-model] > span {
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    text-align: start;
+    line-height: 1.4;
+  }
+
+  .ai-settings .ai-provider-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ai-settings .ai-provider-actions button {
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

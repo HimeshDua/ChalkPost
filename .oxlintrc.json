@@ -1,0 +1,8 @@
+{
+  "extends": ["./node_modules/outtrue/configs/recommended.json"],
+  "settings": {
+    "design-system": {
+      "primitives": "src/components/ui"
+    }
+  }
+}

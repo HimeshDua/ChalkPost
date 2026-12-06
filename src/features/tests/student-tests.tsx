@@ -1,13 +1,18 @@
+import { StatCard } from '../classes/class-performance'
+import { ApprovedResultsRing, TestRing, ResultStages, ResultProgress } from './test-stats'
+import { nextTestActivity } from './student-activity'
+import { ChevronRight } from '../../components/icons'
+import { SubjectIcon, SubjectLabel } from '../../components/subject-icon'
+import { Chip, GradeChip } from '../../components/ui/chip'
 import { MarksInput } from './marks-input'
-import { studentDashboard } from './student-dashboard'
-import { StudentOverview } from './student-overview'
+import type { studentDashboard } from './student-dashboard'
 import { QuestionPaper } from './question-paper'
 import { Dot } from '../../components/dot'
 import { useWorkspaceToast } from '../../components/workspace-notifications'
-import { sharedLabel } from '../../domain/classroom'
+import { dateLabel, sharedLabel } from '../../domain/classroom'
 import { studentTestPath } from './test-link'
-import { marksSchema } from './validation'
-import { useState } from 'react'
+import { marksValidator } from './validation'
+import { useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
   errorMessage,
@@ -18,15 +23,12 @@ import type { Backend } from '../../data/backend'
 import { Button } from '../../components/ui/button'
 import {
   Field,
-  FieldGroup,
   FieldLabel,
   FieldDescription,
   FieldError,
 } from '../../components/ui/field'
 import {
   Card,
-  CardHeader,
-  CardTitle,
   CardContent,
 } from '../../components/ui/card'
 import {
@@ -35,16 +37,20 @@ import {
   EmptyTitle,
   EmptyDescription,
 } from '../../components/ui/empty'
-import { Progress } from '../../components/ui/progress'
-import { ToggleGroup, ToggleGroupItem } from '../../components/ui/toggle-group'
+import { RecordTabs as Tabs } from '../../components/ui/record-tabs'
+import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
+import { SlidersHorizontalIcon } from '@phosphor-icons/react/dist/csr/SlidersHorizontal'
+import { Input } from '../../components/ui/input'
 import { gradeResult, marksStatus } from '../../domain/classroom'
-import type { Assignment, ClassroomData, Test } from '../../domain/classroom'
-import { ChevronRight, ClipboardList } from '../../components/icons'
-import { matchesAssignment } from './filters'
+import type { Assignment, Test } from '../../domain/classroom'
+import { AssignedTestList, studentTestRow } from './student-test-table'
+import { filterStudentTests, matchesAssignment } from './filters'
 import type { StudentView } from './filters'
-import { Notice, PageHeader, Status } from '../../components/classroom'
+import { Notice, PageHeader, SelectField, Status } from '../../components/classroom'
 import '../../styles/people.css'
 import './student.css'
+import './student-detail.css'
+import './my-tests-controls.css'
 
 const views = [
   {
@@ -80,19 +86,18 @@ const views = [
   emptyDescription: string
 }[]
 
-export function StudentTests({
-  data,
-  studentId,
-}: {
-  data: ClassroomData
-  studentId: string
-}) {
+export function StudentTests({ assigned }: Pick<ReturnType<typeof studentDashboard>, 'assigned'>) {
   const [view, setView] = useState(views[0])
-  const dashboard = studentDashboard(data, studentId)
-  const { assigned } = dashboard
-  const tests = assigned.filter(({ assignment }) =>
-    matchesAssignment(assignment, view.id),
-  )
+  const [search, setSearch] = useState('')
+  const [subject, setSubject] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const filtersId = useId()
+  const searchInput = useRef<HTMLInputElement>(null)
+  const tabRefs = useRef<Partial<Record<StudentView, HTMLElement | null>>>({})
+  const subjects = [...new Set(assigned.map(({ test }) => test.subject))].sort()
+  const activeSubject = subjects.includes(subject) ? subject : ''
+  const matching = filterStudentTests(assigned, activeSubject, search)
+  const tests = matching.filter(({ assignment }) => matchesAssignment(assignment, view.id))
   const counts = {
     open: assigned.filter(({ assignment }) =>
       matchesAssignment(assignment, 'open'),
@@ -105,120 +110,129 @@ export function StudentTests({
     ).length,
   }
 
+  const recorded = counts.pending + counts.results
+  const total = counts.open + recorded
+  const absent = assigned.length - total
+
+  const activity = nextTestActivity(counts)
+  const hasFilters = Boolean(search.trim() || activeSubject)
+  function clearFilters() {
+    setSearch('')
+    setSubject('')
+    searchInput.current?.focus()
+  }
+  function showView(id: StudentView) {
+    const next = views.find(option => option.id === id)
+    if (next) setView(next)
+    setSearch('')
+    setSubject('')
+    tabRefs.current[id]?.focus()
+  }
+
   return (
     <div className="people-page student-workspace">
-      <PageHeader
-        title="My dashboard"
-        description="Find your assigned tests, submit marks and follow your progress."
-      />
-      <dl className="people-metrics metric-strip" aria-label="Test activity">
-        <div>
-          <dt>Awaiting marks</dt>
-          <dd>{counts.open}</dd>
-        </div>
-        <div>
-          <dt>In review</dt>
-          <dd>{counts.pending}</dd>
-        </div>
-        <div>
-          <dt>Approved results</dt>
-          <dd>{counts.results}</dd>
-        </div>
-      </dl>
-      <Card
-        className="people-panel"
-        role="region"
-        aria-labelledby="my-tests-heading"
-      >
-        <CardHeader className="people-panel-header">
-          <CardTitle role="heading" aria-level={2} id="my-tests-heading">
-            Assigned tests
-          </CardTitle>
-          <p>
-            {assigned.length} {assigned.length === 1 ? 'test' : 'tests'}
-          </p>
-        </CardHeader>
-        <ToggleGroup
-          className="people-view-switch"
-          variant="outline"
-          value={[view.id]}
-          onValueChange={(values) => {
-            const option = views.find((item) => item.id === values[0])
-            if (option) setView(option)
-          }}
-          aria-label="Filter your tests"
-        >
-          {views.map((option) => (
-            <ToggleGroupItem
-              key={option.id}
-              value={option.id}
-              className="people-view-button"
-            >
-              {option.label}
-            </ToggleGroupItem>
+      <h1 className="sr-only">My tests</h1>
+      {total > 0 && (
+        <section className="class-stats mb-4" aria-label="Test activity">
+          {activity && (
+            <Button variant="outline" className="my-tests-activity" data-view={activity.view}
+              onClick={() => showView(activity.view)}>
+              <span className="my-tests-activity-count">{activity.count}</span>
+              <span className="my-tests-activity-copy"><strong>{activity.label}</strong><small>{activity.detail}</small></span>
+              <ChevronRight size={16} aria-hidden />
+              <span className="sr-only">Show matching tests</span>
+            </Button>
+          )}
+          <div className="class-stats-grid">
+            <StatCard title="Awaiting marks" value={<>{counts.open}<small> of {total}</small></>}
+              detail={<p>Amber shows tests that still need marks. Green shows tests with submitted or approved marks.
+                {absent > 0 && ' Tests marked absent are excluded from these cards.'}</p>}>
+              <TestRing value={recorded} total={total} />
+            </StatCard>
+            <StatCard title="In review" value={counts.pending ? (
+              <button type="button" className="text-link underline-offset-4 hover:underline"
+                aria-label={`Show tests in review (${counts.pending})`} onClick={() => showView('pending')}>
+                {counts.pending}
+              </button>
+            ) : 0} detail={<p>Your teacher checks submitted marks before approving them. From left to right,
+              the bars show {counts.open} awaiting marks, {counts.pending} in review and {counts.results} approved.</p>}>
+              <ResultStages open={counts.open} pending={counts.pending} reviewed={counts.results} />
+            </StatCard>
+            <StatCard title="Approved results" value={<>{counts.results}<small> of {total}</small></>}
+              detail={<p>Only approved marks count towards your overall grade. Tests marked absent are excluded.</p>}>
+              <ApprovedResultsRing value={counts.results} total={total} />
+            </StatCard>
+          </div>
+        </section>
+      )}
+      <Tabs.Root value={view.id} onValueChange={id => {
+        const next = views.find(option => option.id === id)
+        if (next) setView(next)
+      }} variant="student" data-my-tests-controls>
+        <Tabs.List aria-label="Filter your tests">
+          {views.map(option => (
+            <Tabs.Tab key={option.id} value={option.id} ref={node => { tabRefs.current[option.id] = node }}>
+              <span className="my-tests-tab-desktop">{option.id === 'open' ? <span>Awaiting<span className="student-tab-tail"> marks</span></span> : option.label}</span>
+              <span className="my-tests-tab-mobile">{option.id === 'all' ? 'All' : option.id === 'open' ? 'Awaiting' : option.label}</span>
+              <Chip label={String(matching.filter(({ assignment }) => matchesAssignment(assignment, option.id)).length)} />
+            </Tabs.Tab>
           ))}
-        </ToggleGroup>
-        {tests.length ? (
-          <>
-            <div
-              className="people-test-columns people-list-labels"
-              aria-hidden="true"
-            >
-              <span>Test</span>
-              <span>Status</span>
-              <span />
-            </div>
-            <ul className="people-test-list">
-              {tests.map(({ test, assignment }) => {
-                const result =
-                  assignment.approved_marks === null
-                    ? null
-                    : gradeResult(assignment.approved_marks, test.max_marks)
-                return (
-                  <li key={test.id}>
-                    <a
-                      className="people-test-columns people-test-row"
-                      href={'#' + studentTestPath(test.id)}
-                    >
-                      <span className="people-class-name">
-                        <span className="people-resource-icon">
-                          <ClipboardList size={18} />
-                        </span>
-                        <span className="people-test-name">
-                          <strong>{test.title}</strong>
-                          {assignment.group_label && <span>{sharedLabel(assignment)}</span>}
-                          <span>
-                            {test.subject} · {test.max_marks} marks
-                            {result ? ` · Grade ${result.grade}` : ''}
-                          </span>
-                        </span>
-                      </span>
-                      <Status label={marksStatus(assignment)} />
-                      <span className="people-test-link">
-                        {result ? 'View result' : 'View test'}
-                        <ChevronRight size={17} />
-                      </span>
-                    </a>
-                  </li>
-                )
-              })}
-            </ul>
-          </>
-        ) : (
-          <Empty role="status">
-            <EmptyHeader>
-              <Dot pose={
-                view.id === 'open' && counts.results > 0 && !counts.pending ? 'cheer'
-                  : view.id === 'results' && counts.pending ? 'wait'
-                  : 'sleep'
-              } />
-              <EmptyTitle>{view.emptyTitle}</EmptyTitle>
-              <EmptyDescription>{view.emptyDescription}</EmptyDescription>
-            </EmptyHeader>
-          </Empty>
+        </Tabs.List>
+        {assigned.length > 0 && (
+          <div className="class-record-tools my-tests-tools">
+            <label className="people-search">
+              <MagnifyingGlassIcon aria-hidden="true" />
+              <Input ref={searchInput} type="search" placeholder="Search tests"
+                aria-label="Search tests by title, subject or group" value={search}
+                onChange={event => setSearch(event.target.value)} />
+            </label>
+            {subjects.length > 1 && (
+              <Button type="button" variant="outline" className="my-tests-filter-toggle"
+                aria-expanded={filtersOpen} aria-controls={filtersId}
+                onClick={() => setFiltersOpen(open => !open)}>
+                <SlidersHorizontalIcon aria-hidden="true" />Filters{activeSubject && ' (1)'}
+              </Button>
+            )}
+            {hasFilters && tests.length > 0 && (
+              <Button type="button" variant="ghost" className="my-tests-clear" onClick={clearFilters}>Clear filters</Button>
+            )}
+            {subjects.length > 1 && (
+              <div id={filtersId} className="my-tests-subject" data-open={filtersOpen}>
+                <SelectField label="Filter by subject" hideLabel className="student-subject-filter"
+                  value={activeSubject} onChange={setSubject}
+                  options={[{ id: '', name: 'All subjects' }, ...subjects.map(name => ({
+                    id: name, name, icon: <SubjectIcon subject={name} size={16} />,
+                  }))]} />
+              </div>
+            )}
+          </div>
         )}
-      </Card>
-      <StudentOverview dashboard={dashboard} studentId={studentId} />
+        <Tabs.Panel key={view.id} value={view.id}>
+          {tests.length ? (
+            <AssignedTestList rows={tests.map(({ test, assignment }) => studentTestRow({
+              id: test.id, title: test.title, subject: test.subject, maximum: test.max_marks,
+              assignment, href: '#' + studentTestPath(test.id),
+            }))} />
+          ) : assigned.length && hasFilters ? (
+            <div className="class-record-empty">
+              <p role="status">No matching tests in this tab.</p>
+              <Button variant="outline" onClick={clearFilters}>Clear filters</Button>
+            </div>
+          ) : (
+            <Empty role="status">
+              <EmptyHeader>
+                <Dot pose={
+                  view.id === 'open' && counts.results > 0 && !counts.pending ? 'cheer'
+                    : view.id === 'results' && counts.pending ? 'wait'
+                    : 'sleep'
+                } />
+                <EmptyTitle>{view.emptyTitle}</EmptyTitle>
+                <EmptyDescription>{view.emptyDescription}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          )}
+        </Tabs.Panel>
+      </Tabs.Root>
     </div>
   )
 }
@@ -241,32 +255,24 @@ export function StudentTest({
   const status = marksStatus(assignment)
   const approved = assignment.approved_marks
   const result =
-    approved === null ? null : gradeResult(approved, test.max_marks)
+    status === 'Absent' || approved === null ? null : gradeResult(approved, test.max_marks)
 
-  function validateMarks(value: string) {
-    const parsed = marksSchema(test.max_marks).safeParse(value)
-    setMarksError(
-      parsed.success
-        ? ''
-        : (parsed.error.issues[0]?.message ?? 'Enter valid marks.'),
-    )
-  }
+  const [draftMarks, setDraftMarks] = useState(() => assignment.submitted_marks?.toString() ?? '')
+  const savedMarks = assignment.submitted_marks
+  const unchanged = savedMarks !== null && draftMarks.trim() !== '' && Number(draftMarks) === savedMarks
+  const validateMarks = marksValidator(test.max_marks, setMarksError)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
-    const parsed = marksSchema(test.max_marks).safeParse(
+    const parsed = validateMarks(
       new FormData(event.currentTarget).get('marks'),
-    )
-    setMarksError(
-      parsed.success
-        ? ''
-        : (parsed.error.issues[0]?.message ?? 'Enter valid marks.'),
     )
     if (!parsed.success) {
       event.currentTarget.querySelector<HTMLInputElement>('input')?.focus()
       return
     }
+    if (parsed.data === savedMarks) return
     setBusy(true)
     setError('')
     const notification = toast.loading('Submitting marks…')
@@ -287,134 +293,116 @@ export function StudentTest({
     <div className="people-page student-workspace student-detail">
       <PageHeader
         title={test.title}
-        description={`${test.subject} · ${test.max_marks} total marks`}
-        action={<Status label={status} />}
+        description={
+          <span className="student-test-meta flex flex-wrap items-center gap-x-4 gap-y-1">
+            <SubjectLabel subject={test.subject} />
+            {test.published_at && <time dateTime={test.published_at}>Assigned {dateLabel(test.published_at)}</time>}
+            {!result && <span className={status === 'Absent' ? undefined : 'student-detail-max'}>{test.max_marks} marks</span>}
+            {assignment.group_label && <span>{sharedLabel(assignment)}</span>}
+          </span>
+        }
       />
-      <div
-        className="people-test-detail"
-        data-reviewed={result !== null || status === 'Absent'}
-      >
-        <QuestionPaper test={test} headingId="student-questions-heading" />
-        <Card
-          className="people-panel people-marks-panel"
-          role="region"
-          aria-labelledby="your-marks-heading"
-        >
-          <CardHeader className="people-panel-header">
-            <CardTitle className="dot-row" role="heading" aria-level={2} id="your-marks-heading">
-              {result
-                ? 'Your result'
-                : status === 'Absent'
-                  ? 'Attendance'
-                  : assignment.submitted_marks !== null ? 'In review' : 'Submit your marks'}
-              {result && <Dot pose={result.grade === 'U' ? 'think' : 'cheer'} compact />}
-              {status === 'Awaiting marks' && <Dot pose="peek" compact />}
-              {!result && status !== 'Absent' && assignment.submitted_marks !== null && (
-                <Dot pose="wait" compact />
-              )}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="people-marks-body">
-            {error && <Notice error>{error}</Notice>}
-            {result ? (
-              <>
-                {assignment.group_label && <p>{sharedLabel(assignment)} · Shared score</p>}
-                <dl className="people-result">
-                  <div>
-                    <dt>Final marks</dt>
-                    <dd>
-                      {approved}
-                      <small> / {test.max_marks}</small>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Grade</dt>
-                    <dd>{result.grade}</dd>
-                  </div>
-                </dl>
-                <div className="people-score">
-                  <div className="student-score-label"><span>Percentage score</span><strong>{result.percentage}%</strong></div>
-                  <Progress
-                    value={result.percentage}
-                    max={100}
-                    aria-label="Percentage score"
-                  />
+      <div className="student-detail-content" data-entry={!result}>
+        {result ? (
+          <section className="class-stats student-detail-result" aria-label="Your approved result">
+            <div className="student-detail-state-heading">
+              <h2>Your result</h2>
+              <Status label={status} />
+            </div>
+            <div className="student-detail-score">
+              <p><strong>{approved}</strong><span> / {test.max_marks} marks</span></p>
+              <GradeChip grade={result.grade} label={`${result.grade} · ${result.percentage}%`} />
+            </div>
+            <div className="class-stats-grid">
+              <StatCard title="Final marks" value={<>{approved}<small> / {test.max_marks}</small></>}
+                detail={<p>Your teacher has approved these marks.</p>}>
+                <ResultProgress label="Marks earned" value={approved ?? 0} total={test.max_marks} />
+              </StatCard>
+              <StatCard title="Percentage" value={result.percentage + '%'}
+                detail={<p>Your approved marks divided by {test.max_marks}, shown as a percentage.</p>} />
+              <StatCard title="Grade" value={result.grade}
+                detail={<p>Your grade is based on your approved percentage score.</p>} />
+            </div>
+            {assignment.submitted_marks !== null && assignment.submitted_marks !== approved && (
+              <p className="student-detail-adjustment">
+                Your teacher adjusted your submitted mark of {assignment.submitted_marks}.
+              </p>
+            )}
+          </section>
+        ) : (
+          <Card
+            className="student-detail-state gap-0"
+            role="region"
+            aria-labelledby="your-marks-heading"
+          >
+            <header>
+              <h2 id="your-marks-heading">
+                {status === 'Absent' ? 'Attendance' : 'Your marks'}
+              </h2>
+              <Status label={status} />
+            </header>
+            <CardContent className="student-detail-state-body">
+              {error && <Notice error>{error}</Notice>}
+              {status === 'Absent' ? (
+                <div className="student-detail-attendance">
+                  <p>Your teacher marked you absent for this test. Contact your teacher if this needs to change.</p>
                 </div>
-                {assignment.submitted_marks !== null &&
-                  assignment.submitted_marks !== approved && (
-                    <p>
-                      Your teacher adjusted your submitted mark of{' '}
-                      {assignment.submitted_marks}.
-                    </p>
-                  )}
-              </>
-            ) : status === 'Absent' ? (
-              <div className="student-attendance">
-                <span className="people-resource-icon"><ClipboardList size={20} /></span>
-                <strong>Marked absent</strong>
-                <p>Your teacher marked you absent for this test. Contact your teacher if this needs to change.</p>
-              </div>
-            ) : (
-              <form
-                className="people-marks-form"
-                key={assignment.submitted_at ?? 'no-submission'}
-                onSubmit={submit}
-                noValidate
-              >
-                {assignment.submitted_marks !== null && (
-                  <div className="student-submitted">
-                    <span>Your submitted marks</span>
-                    <strong>{assignment.submitted_marks}<small> / {test.max_marks}</small></strong>
-                    <p>Your teacher has yet to review them.</p>
-                  </div>
-                )}
-                <FieldGroup>
+              ) : (
+                <form
+                  className="student-detail-marks-form"
+                  key={assignment.submitted_at ?? 'no-submission'}
+                  onSubmit={submit}
+                  noValidate
+                >
                   <Field data-invalid={Boolean(marksError)}>
-                    <FieldLabel htmlFor="student-marks">
+                    <FieldLabel htmlFor="student-marks" className="max-md:sr-only">
                       Marks out of {test.max_marks}
                     </FieldLabel>
-                    <MarksInput
-                      id="student-marks"
-                      aria-invalid={Boolean(marksError)}
-                      aria-describedby={`student-marks-hint${marksError ? ' student-marks-error' : ''}`}
-                      name="marks"
-                      type="text"
-                      maxLength={32}
-                      required
-                      onChange={(event) => {
-                        validateMarks(event.target.value)
-                      }}
-                      onBlur={(event) => validateMarks(event.target.value)}
-                      defaultValue={
-                        assignment.submitted_marks?.toString() ?? ''
-                      }
-                      disabled={busy}
-                    />
+                    <div className="student-detail-input-wrap">
+                      <MarksInput
+                        id="student-marks"
+                        aria-invalid={Boolean(marksError)}
+                        aria-describedby={`student-marks-hint${marksError ? ' student-marks-error' : ''}`}
+                        name="marks"
+                        enterKeyHint="done"
+                        type="text"
+                        maxLength={32}
+                        required
+                        onChange={(event) => {
+                          setError('')
+                          setDraftMarks(event.target.value)
+                          validateMarks(event.target.value)
+                        }}
+                        onBlur={(event) => validateMarks(event.target.value)}
+                        value={draftMarks}
+                        disabled={busy}
+                      />
+                      <span aria-hidden="true" className="student-detail-denominator">/ {test.max_marks}</span>
+                    </div>
                     <FieldDescription id="student-marks-hint">
-                      Enter 0–{test.max_marks} marks, using up to two decimal
-                      places.
+                      {assignment.submitted_marks === null
+                        ? 'You can edit your marks until approval.'
+                        : `Submitted ${assignment.submitted_marks} of ${test.max_marks}. You can edit until approval.`}
                     </FieldDescription>
                     {marksError && (
                       <FieldError id="student-marks-error">
                         {marksError}
                       </FieldError>
                     )}
+                    <Button type="submit" disabled={busy || unchanged}>
+                      {busy
+                        ? 'Submitting…'
+                        : assignment.submitted_marks === null
+                          ? 'Submit marks'
+                          : 'Update marks'}
+                    </Button>
                   </Field>
-                </FieldGroup>
-                <p>
-                  You can update your marks until your teacher approves them.
-                </p>
-                <div className="student-form-actions"><Button className="w-full" type="submit" disabled={busy}>
-                  {busy
-                    ? 'Submitting…'
-                    : assignment.submitted_marks === null
-                      ? 'Submit marks'
-                      : 'Update marks'}
-                </Button></div>
-              </form>
-            )}
-          </CardContent>
-        </Card>
+                </form>
+              )}
+            </CardContent>
+          </Card>
+        )}
+        <QuestionPaper test={test} headingId="student-questions-heading" />
       </div>
     </div>
   )

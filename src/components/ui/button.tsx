@@ -15,9 +15,9 @@ const buttonVariants = cva(
           "cp-control bg-card text-card-foreground hover:bg-muted aria-expanded:bg-muted active:bg-foreground/10",
         secondary:
           "cp-control bg-secondary text-secondary-foreground " +
-          "hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] " +
-          "aria-expanded:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_8%)] " +
-          "active:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_10%)]",
+          "hover:bg-[color-mix(in_oklab,var(--secondary),var(--foreground)_5%)] " +
+          "aria-expanded:bg-[color-mix(in_oklab,var(--secondary),var(--foreground)_8%)] " +
+          "active:bg-[color-mix(in_oklab,var(--secondary),var(--foreground)_10%)]",
         ghost:
           "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
         destructive:

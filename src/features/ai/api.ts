@@ -36,3 +36,12 @@ export async function invoke<T>(
   if (!parsed.success) throw Error('Unexpected response. Please retry.')
   return parsed.data
 }
+
+const generationStatus = z.object({
+  providers: z.array(provider),
+  selected: z.partialRecord(provider, z.string()).default({}),
+})
+
+export function readGenerationStatus(client: Backend, signal: AbortSignal) {
+  return invoke(client, 'generate-questions', { action: 'status' }, generationStatus, signal)
+}

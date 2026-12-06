@@ -79,3 +79,17 @@ button:enabled, select:enabled, label:has(input[type=checkbox]:enabled) { cursor
 @media (max-width: 767px), (any-pointer: coarse) {
   .list-pagination button { min-width: 44px; min-height: 44px; }
 }
+
+/* Compact filters can be narrower than their options, especially on phones. */
+.filter-options[data-slot="select-content"] {
+  width: max-content;
+  min-width: min(var(--anchor-width), var(--available-width));
+  max-width: min(var(--available-width), max(20rem, var(--anchor-width)));
+}
+.filter-options [data-slot="select-item"] {
+  min-height: 36px;
+  padding-inline-start: 10px;
+}
+@media (max-width: 767px), (any-pointer: coarse) {
+  .filter-options [data-slot="select-item"] { min-height: 44px; }
+}

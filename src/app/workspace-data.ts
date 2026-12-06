@@ -11,9 +11,9 @@ export function workspaceData(data: ClassroomData, userId: string, teacher: bool
   const assignments = teacher
     ? data.assignments
     : data.assignments.filter(item => item.student_id === userId)
-  const assignedIds = new Set(assignments.map(item => item.test_id))
+  const assignedIds = teacher ? null : new Set(assignments.map(item => item.test_id))
   const tests = data.tests.filter(
-    test => classIds.has(test.class_id) && (teacher || (test.published_at && assignedIds.has(test.id))),
+    test => classIds.has(test.class_id) && (!assignedIds || (test.published_at && assignedIds.has(test.id))),
   )
   const testIds = new Set(tests.map(test => test.id))
   return {

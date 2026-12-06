@@ -1,11 +1,13 @@
+import { SubjectIcon } from '../../components/subject-icon'
 import { useOnReturn } from '../../hooks/use-on-return'
 import { librarySubjects } from '../../domain/subjects'
 import { useUnsavedChanges } from '../../hooks/use-unsaved-changes'
 import { useWorkspaceToast } from '../../components/workspace-notifications'
 import { useCallback, useMemo, useEffect, useRef, useState, type FormEvent } from 'react'
 import { errorMessage, type Backend } from '../../data/backend'
-import { BookOpen, Check, ChevronRight, Plus, Trash2 } from '../../components/icons'
-import { Empty, Notice, PageHeader, SelectField } from '../../components/classroom'
+import { loadPages } from '../../data/load-pages'
+import { BookOpen, ChevronRight, ClipboardList, Plus, Search, TestPaper, Trash2 } from '../../components/icons'
+import { Empty, Notice, SelectField } from '../../components/classroom'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { Textarea } from '../../components/ui/textarea'
@@ -13,6 +15,9 @@ import { Field, FieldLabel, FieldError, FieldDescription } from '../../component
 import { Card, CardContent } from '../../components/ui/card'
 import { Progress } from '../../components/ui/progress'
 import { Skeleton } from '../../components/ui/skeleton'
+import { LoadingRegion, LoadingRows } from '../../components/loading-layout'
+import { PageState } from '../../components/page-state'
+import { SaveOfflineSource } from '../../offline/library-reader'
 import {
   Dialog,
   DialogContent,
@@ -38,7 +43,10 @@ type Source = {
   kind: SourceKind
   byte_size: number
   created_at: string
+  version: number
 }
+const sourceColumns = 'id,subject_id,title,kind,byte_size,created_at,version'
+
 const kindNames: Record<SourceKind, string> = {
   pdf: 'PDF',
   text: 'Text',
@@ -48,12 +56,14 @@ const kindNames: Record<SourceKind, string> = {
 }
 const kindOptions = Object.entries(kindNames).map(([id, name]) => ({ id, name }))
 
-export function Library({ client }: { client: Backend }) {
+export function Library({ client, userId }: { client: Backend; userId: string }) {
   const toast = useWorkspaceToast()
   const [subjects, setSubjects] = useState<ReturnType<typeof librarySubjects> | null>(null)
   const [selected, setSelected] = useState('')
-  const [sources, setSources] = useState<Source[]>([])
-  const [sourceLoading, setSourceLoading] = useState(false)
+  const [sourceList, setSourceList] = useState<{ subjectId: string; revision: number; rows: Source[] } | null>(null)
+  const [revision, reloadSources] = useState(0)
+  const [refreshing, setRefreshing] = useState(false)
+  const [readingSources, setReadingSources] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [pendingFile, setPendingFile] = useState<File | null>(null)
@@ -63,6 +73,7 @@ export function Library({ client }: { client: Backend }) {
   const [discard, setDiscard] = useState(false)
   const [composer, setComposer] = useState(false)
   const [editing, setEditing] = useState<Source | null>(null)
+  const [sourceConflict, setSourceConflict] = useState(false)
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
   const [kind, setKind] = useState<SourceKind>('notes')
@@ -89,23 +100,31 @@ export function Library({ client }: { client: Backend }) {
   const [importNotice, setImportNotice] = useState('')
   const [importError, setImportError] = useState('')
   const [removeError, setRemoveError] = useState('')
-  const [opening, setOpening] = useState<string | null>(null)
+  const [textHidden, setTextHidden] = useState(false)
+  const [loadingText, setLoadingText] = useState(false)
   const [remove, setRemove] = useState<{
     id: string
     name: string
+    version: number
   } | null>(null)
   const [search, setSearch] = useState('')
-  const request = useRef(0)
+  const subjectRequest = useRef<AbortController>(null)
   const alive = useRef(true)
   const upload = useRef<HTMLInputElement>(null)
   const composerHeading = useRef<HTMLHeadingElement>(null)
+  const returnTarget = useRef<string | null>(null)
+  const removalResolved = useRef(false)
   const importController = useRef<AbortController | null>(null)
   const subject = subjects?.find((item) => item.key === selected)
+  const subjectId = subject?.id
+  const sources = subjectId && sourceList?.subjectId === subjectId ? sourceList.rows : []
+  const sourceLoading = Boolean(subjectId && sourceList?.subjectId !== subjectId)
   const draftBytes = useMemo(
     () => chargedBytes(content.trim(), originalBytes),
     [content, originalBytes],
   )
-  const available = libraryLimit - (subject?.used_bytes ?? 0) + (editing?.byte_size ?? 0)
+  const sourceToUpdate = sourceConflict ? null : editing
+  const available = libraryLimit - (subject?.used_bytes ?? 0) + (sourceToUpdate?.byte_size ?? 0)
   const projectedUsage = libraryLimit - available + draftBytes
   const contentError =
     textError ||
@@ -120,99 +139,88 @@ export function Library({ client }: { client: Backend }) {
     alive.current = true
     return () => {
       alive.current = false
-      request.current++
+      subjectRequest.current?.abort()
       importController.current?.abort()
     }
   }, [])
-  const loadSubjects = useCallback(async () => {
-    const { data, error: failure } = await client
-      .from('subjects')
-      .select('id,name,used_bytes')
-      .order('name')
-      .order('id')
-    if (failure) throw failure
-    const items = librarySubjects(data ?? [])
-    if (alive.current) {
-      setSubjects(items)
-      setSelected((current) =>
-        items.some((item) => item.key === current) ? current : items[0].key,
-      )
-    }
-    return items
-  }, [client])
-  useEffect(() => {
-    loadSubjects().catch((cause) => {
-      if (alive.current) setError(errorMessage(cause))
-    })
-  }, [loadSubjects])
+  const readSubjects = useCallback(async (signal?: AbortSignal) =>
+    librarySubjects(await loadPages((from, to) => {
+      const query = client.from('subjects').select('id,name,used_bytes').order('name').order('id').range(from, to)
+      return signal ? query.abortSignal(signal) : query
+    }, signal)), [client])
 
-  const loadSources = useCallback(
-    async (subjectId: string) => {
-      const token = ++request.current
-      setSourceLoading(true)
-      try {
-        const rows: Source[] = []
-        for (let from = 0; ; from += 500) {
-          const result = await client
-            .from('subject_sources')
-            .select('id,subject_id,title,kind,byte_size,created_at')
-            .eq('subject_id', subjectId)
-            .order('created_at', { ascending: false })
-            .order('id')
-            .range(from, from + 499)
-          if (result.error) throw result.error
-          rows.push(...result.data)
-          if (!alive.current || token !== request.current) return
-          if (result.data.length < 500) break
-        }
-        if (alive.current && token === request.current) setSources(rows)
-      } catch (cause) {
-        if (alive.current && token === request.current) throw cause
-      } finally {
-        if (alive.current && token === request.current) setSourceLoading(false)
-      }
-    },
-    [client],
-  )
+  const refresh = useCallback(async () => {
+    subjectRequest.current?.abort()
+    const controller = new AbortController()
+    subjectRequest.current = controller
+    setError('')
+    setRefreshing(true)
+    try {
+      const items = await readSubjects(controller.signal)
+      if (controller.signal.aborted) return
+      setSubjects(items)
+      setSelected(current => items.some(item => item.key === current) ? current : items[0].key)
+      reloadSources(current => current + 1)
+    } catch {
+      if (!controller.signal.aborted) setError('Could not update your subject library. Check your connection and try again.')
+    } finally {
+      if (!controller.signal.aborted) setRefreshing(false)
+    }
+  }, [readSubjects])
   useEffect(() => {
-    setSources([])
+    void refresh()
+    return () => subjectRequest.current?.abort()
+  }, [refresh])
+
+  useEffect(() => {
     setSearch('')
     setOriginalText('')
     setComposer(false)
     setError('')
   }, [selected])
   useEffect(() => {
-    if (!subject?.id) {
-      setSourceLoading(false)
+    if (!subjectId) {
+      setReadingSources(false)
       return
     }
-    void loadSources(subject.id).catch((cause) => {
-      if (alive.current) setError(errorMessage(cause))
-    })
-    return () => {
-      request.current++
-    }
-  }, [subject, loadSources])
-
-  async function refresh() {
+    const controller = new AbortController()
+    const signal = controller.signal
+    setReadingSources(true)
     setError('')
-    try {
-      await loadSubjects()
-    } catch (cause) {
-      setError(errorMessage(cause))
-    }
-  }
+    void loadPages((from, to) =>
+      client.from('subject_sources').select(sourceColumns)
+        .eq('subject_id', subjectId)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(from, to)
+        .abortSignal(signal), signal)
+      .then(rows => {
+        if (!signal.aborted) setSourceList({ subjectId, revision, rows })
+      })
+      .catch(() => {
+        if (signal.aborted) return
+        setSourceList(current => ({ subjectId, revision, rows: current?.subjectId === subjectId ? current.rows : [] }))
+        setError('Could not update sources for this subject. Check your connection and try again.')
+      })
+      .finally(() => {
+        if (!signal.aborted) setReadingSources(false)
+      })
+    return () => controller.abort()
+  }, [client, subjectId, revision])
   useOnReturn(() => {
     if (!busy) void refresh()
   })
 
   function resetComposer() {
+    setTextHidden(false)
+    returnTarget.current = 'library-add-source'
     toast.dismiss('library-result')
     setImportNotice('')
     setImportError('')
     touch({ title: false, content: false })
     setOriginalText('')
     setEditing(null)
+    setSourceConflict(false)
     setTitle('')
     setContent('')
     setKind('notes')
@@ -223,34 +231,52 @@ export function Library({ client }: { client: Backend }) {
   useEffect(() => {
     if (composer) composerHeading.current?.focus()
   }, [composer])
-  async function openSource(source: Source) {
-    toast.dismiss('library-result')
-    setOpening(source.id)
+  const restoreFocus = useCallback(() => {
+    if (composer || busy || sourceLoading || readingSources || refreshing || !returnTarget.current) return
+    if (subjectId && sourceList?.revision !== revision) return
+    const target = document.getElementById(returnTarget.current)
+      ?? document.querySelector<HTMLElement>('#source-search:enabled')
+      ?? document.getElementById('library-add-source')
+    if (!target || target.matches(':disabled')) return
+    target.focus()
+    if (document.activeElement === target) returnTarget.current = null
+  }, [composer, busy, sourceLoading, readingSources, refreshing, subjectId, sourceList, revision])
+  useEffect(restoreFocus, [restoreFocus])
+  function openSource(source: Source) {
+    resetComposer()
+    setEditing(source)
+    setTitle(source.title)
+    setKind(source.kind)
+    setOriginalBytes(source.byte_size)
+    setTextHidden(true)
+    returnTarget.current = 'library-source-' + source.id
+  }
+  async function fetchSourceText(source: Source) {
+    const result = await client.from('subject_sources').select('content')
+      .eq('id', source.id).eq('version', source.version).maybeSingle()
+    if (result.error) throw result.error
+    if (!result.data) throw new Error('This source changed or was removed. Reopen it to see the latest version.')
+    return result.data.content
+  }
+  async function revealText() {
+    if (!editing || busy) return
     setBusy(true)
-    setError('')
+    setLoadingText(true)
+    setFormError('')
     try {
-      const result = await client
-        .from('subject_sources')
-        .select('content')
-        .eq('id', source.id)
-        .single()
-      if (result.error) throw result.error
-      touch({ title: false, content: false })
-      setOriginalText(result.data.content)
-      setImportNotice('')
-      setImportError('')
-      setEditing(source)
-      setTitle(source.title)
-      setContent(result.data.content)
-      setKind(source.kind)
-      setOriginalBytes(source.byte_size)
-      setFormError('')
-      setComposer(true)
+      const text = await fetchSourceText(editing)
+      if (!alive.current) return
+      setOriginalText(text)
+      setContent(text)
+      setTextHidden(false)
+      requestAnimationFrame(() => document.getElementById('source-content')?.focus())
     } catch (cause) {
-      setError(errorMessage(cause))
+      if (alive.current) setFormError(errorMessage(cause))
     } finally {
-      setOpening(null)
-      setBusy(false)
+      if (alive.current) {
+        setBusy(false)
+        setLoadingText(false)
+      }
     }
   }
   function closeEditor() {
@@ -258,6 +284,7 @@ export function Library({ client }: { client: Backend }) {
     setOriginalText('')
     setComposer(false)
     setEditing(null)
+    setSourceConflict(false)
     setContent('')
     setFormError('')
   }
@@ -288,6 +315,7 @@ export function Library({ client }: { client: Backend }) {
       checkCapacity(text, available, file.size)
       if (alive.current) {
         touch({ title: true, content: true })
+        setTextHidden(false)
         setContent(text)
         setTitle((current) => current || file.name.slice(0, 160))
         setImportNotice('Text imported. Review it before saving.')
@@ -309,57 +337,69 @@ export function Library({ client }: { client: Backend }) {
       }
     }
   }
-  async function ensureSubject(key: string, name: string) {
-    async function findOrCreate() {
-      const rows = await loadSubjects()
-      const existing = rows.find((item) => item.key === key)?.id
-      if (existing) return existing
-      const created = await client.from('subjects').insert({ name }).select('id').single()
-      if (created.error) throw created.error
-      return created.data.id
-    }
-    // Two tabs can save the first source for the same subject at once.
-    return navigator.locks
-      ? navigator.locks.request('chalkpost:subject:' + key, findOrCreate)
-      : findOrCreate()
-  }
-
   async function saveSource(event: FormEvent) {
     event.preventDefault()
     if (!subject || busy) return
-    touch({ title: true, content: true })
-    const parsed = sourceSchema.safeParse({ title, content, kind })
-    if (!parsed.success) {
-      document.getElementById('source-' + parsed.error.issues[0].path[0].toString())?.focus()
-      return
-    }
-    if (contentError) {
-      document.getElementById('source-content')?.focus()
+    touch({ title: true, content: !textHidden })
+    if (!sourceSchema.shape.title.safeParse(title).success) {
+      document.getElementById('source-title')?.focus()
       return
     }
     setSaving(true)
     setBusy(true)
     setFormError('')
     try {
-      const byte_size = checkCapacity(parsed.data.content, available, originalBytes)
-      const subjectId = subject.id ?? (await ensureSubject(subject.key, subject.name))
-      const values = { ...parsed.data, byte_size }
-      const result = editing
-        ? await client
-            .from('subject_sources')
-            .update(values)
-            .eq('id', editing.id)
-            .select('id')
-            .single()
-        : await client
-            .from('subject_sources')
-            .insert({ ...values, subject_id: subjectId })
-            .select('id')
-            .single()
-      if (result.error) throw result.error
+      // The versioned update RPC requires the original body even for a title-only edit.
+      const text = textHidden && editing ? await fetchSourceText(editing) : content
+      if (!alive.current) return
+      const parsed = sourceSchema.safeParse({ title, content: text, kind })
+      if (!parsed.success || contentError) {
+        if (textHidden) {
+          setOriginalText(text)
+          setContent(text)
+          setTextHidden(false)
+        }
+        touch({ title: true, content: true })
+        requestAnimationFrame(() => document.getElementById('source-content')?.focus())
+        return
+      }
+      const body = textHidden ? text : parsed.data.content
+      const byte_size = checkCapacity(body, available, originalBytes)
+      if (sourceToUpdate) {
+        const result = await client.rpc('update_subject_source', {
+          p_source_id: sourceToUpdate.id,
+          p_version: sourceToUpdate.version,
+          p_title: parsed.data.title,
+          p_kind: parsed.data.kind,
+          p_byte_size: byte_size,
+          p_content: body,
+        })
+        if (result.error) throw result.error
+        if (!result.data) {
+          if (textHidden) {
+            setOriginalText(text)
+            setContent(text)
+          }
+          setTextHidden(false)
+          setSourceConflict(true)
+          await refresh()
+          return
+        }
+      } else {
+        let subjectId = subject.id
+        if (!subjectId) {
+          const result = await client.rpc('get_or_create_subject', { p_name: subject.name })
+          if (result.error) throw result.error
+          subjectId = result.data
+        }
+        const result = await client.from('subject_sources')
+          .insert({ ...parsed.data, byte_size, subject_id: subjectId })
+        if (result.error) throw result.error
+        if (sourceConflict) returnTarget.current = 'library-add-source'
+      }
       closeEditor()
       setSearch('')
-      toast.success(editing ? 'Source updated.' : 'Source added to this subject.', {
+      toast.success(sourceToUpdate ? 'Source updated.' : 'Source added to this subject.', {
         id: 'library-result',
         duration: 2500,
       })
@@ -377,13 +417,24 @@ export function Library({ client }: { client: Backend }) {
     setRemoveError('')
     setError('')
     try {
-      const result = await client
-        .from('subject_sources')
-        .delete()
-        .eq('id', remove.id)
-        .select('id')
-        .single()
+      const result = await client.rpc('delete_subject_source', {
+        p_source_id: remove.id,
+        p_version: remove.version,
+      })
       if (result.error) throw result.error
+      removalResolved.current = true
+      if (!result.data) {
+        returnTarget.current = 'library-source-' + remove.id
+        setRemove(null)
+        toast.error('This source changed or was already removed. Review the latest sources.', { id: 'library-result' })
+        await refresh()
+        return
+      }
+      const remaining = filtered.filter(item => item.id !== remove.id)
+      const index = filtered.findIndex(item => item.id === remove.id)
+      const next = remaining[Math.min(index, remaining.length - 1)] ?? sources.find(item => item.id !== remove.id)
+      if (!remaining.length) setSearch('')
+      returnTarget.current = next ? 'library-source-' + next.id : 'library-add-source'
       setRemove(null)
       toast.success('Removed from your library.', { id: 'library-result', duration: 2500 })
       await refresh()
@@ -400,11 +451,37 @@ export function Library({ client }: { client: Backend }) {
   function chooseSubject(key: string) {
     if (key === selected || busy) return
     if (sourceDirty) setLeaveSubject(key)
-    else setSelected(key)
+    else {
+      returnTarget.current = null
+      setSelected(key)
+    }
   }
-  const showSearch = sources.length > 1 || Boolean(search)
+  const sourceToolbar = (
+    <div className="library-toolbar">
+      <Field>
+        <FieldLabel htmlFor="source-search" className="sr-only">
+          Find a source
+        </FieldLabel>
+        <div className="library-search">
+          <Search aria-hidden="true" />
+          <Input
+            id="source-search"
+            disabled={!subject || sourceLoading || !hasSources}
+            type="search"
+            placeholder="Find a source…"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </div>
+      </Field>
+      <div className="library-capacity">
+        <span>{subject ? formatBytes(subject.used_bytes) + ' of 10 MB used' : <Skeleton className="h-4 w-28" />}</span>
+        <Progress aria-label="Subject storage used" value={Math.min(100, ((subject?.used_bytes ?? 0) / libraryLimit) * 100)} />
+      </div>
+    </div>
+  )
   const addSource = !full && (
-    <Button disabled={busy} onClick={resetComposer}>
+    <Button id="library-add-source" disabled={busy} onClick={resetComposer}>
       <Plus />
       Add source
     </Button>
@@ -412,18 +489,32 @@ export function Library({ client }: { client: Backend }) {
   if (!subjects) {
     return (
       <div className="library-page">
-        <PageHeader title="Subject library" />
+        {!error && <h1 className="sr-only">Subject library</h1>}
         {error ? (
-          <Notice error>
-            {error}{' '}
-            <Button variant="outline" onClick={() => void refresh()}>
-              Try again
-            </Button>
-          </Notice>
+          <PageState
+            title="Could not load your library"
+            description="Check your connection, then try again to see your subjects and sources."
+            action={<Button disabled={refreshing} onClick={() => void refresh()}>Try again</Button>}
+          />
         ) : (
-          <div role="status" aria-label="Loading subjects">
-            <Skeleton className="h-12" />
-          </div>
+          <LoadingRegion label="Loading subject library">
+            <div className="library-layout">
+              <div className="library-subjects">
+                <div className="library-subject-picker"><SelectField label="Subject" options={[]} value="" onChange={() => {}} isDisabled /></div>
+                <ul><li><LoadingRows count={6} /></li></ul>
+              </div>
+              <div className="library-main">
+                <div className="library-subject-heading" data-summary="true">
+                  <div className="library-heading-copy"><Skeleton className="library-title-placeholder h-7 w-28" /></div>
+                  <Skeleton className="h-9 w-28" />
+                </div>
+                <div className="library-collection">
+                  {sourceToolbar}
+                  <LoadingRows count={4} />
+                </div>
+              </div>
+            </div>
+          </LoadingRegion>
         )}
       </div>
     )
@@ -431,14 +522,16 @@ export function Library({ client }: { client: Backend }) {
 
   return (
     <div className="library-page">
-      <PageHeader title="Subject library" />
       {error && (
         <Notice error>
           {error}{' '}
-          <Button variant="outline" disabled={busy} onClick={() => void refresh()}>
+          <Button variant="outline" disabled={busy || refreshing || readingSources} onClick={() => void refresh()}>
             Try again
           </Button>
         </Notice>
+      )}
+      {(refreshing || readingSources) && !sourceLoading && (
+        <p role="status" className="sr-only">Updating library…</p>
       )}
       <div className="library-layout">
         <aside className="library-subjects" aria-label="Subjects">
@@ -446,7 +539,7 @@ export function Library({ client }: { client: Backend }) {
           <div className="library-subject-picker">
             <SelectField
               label="Subject"
-              options={subjects.map(({ key, name }) => ({ id: key, name }))}
+              options={subjects.map(({ key, name }) => ({ id: key, name, icon: <SubjectIcon subject={name} /> }))}
               value={selected}
               onChange={chooseSubject}
               isDisabled={busy}
@@ -462,9 +555,8 @@ export function Library({ client }: { client: Backend }) {
                   disabled={busy}
                   onClick={() => chooseSubject(item.key)}
                 >
-                  <BookOpen />
+                  <SubjectIcon subject={item.name} />
                   <span>{item.name}</span>
-                  {item.key === selected && <Check aria-hidden="true" />}
                 </Button>
               </li>
             ))}
@@ -473,252 +565,242 @@ export function Library({ client }: { client: Backend }) {
         <section
           className="library-main"
           aria-label="Subject sources"
-          aria-busy={busy || sourceLoading}
+          aria-busy={busy || sourceLoading || refreshing || readingSources}
         >
           {subject && (
             <>
-              <div className="library-subject-heading" data-summary={!composer && hasSources}>
-                <div>
-                  <h2>{subject.name}</h2>
-                  {!composer && hasSources && !sourceLoading && (
-                    <p>
-                      {sources.length} {sources.length === 1 ? 'source' : 'sources'}
-                    </p>
-                  )}
+              <div className="library-subject-heading" data-summary={!composer}>
+                <div className="library-heading-copy">
+                  <SubjectIcon subject={subject.name} size={36} />
+                  <h1>{subject.name}</h1>
                 </div>
-                {!composer && (hasSources || full) && (
-                  <div className="library-capacity">
-                    <span>{formatBytes(subject.used_bytes)} of 10 MB used for {subject.name}</span>
-                    <Progress
-                      aria-label="Subject storage used"
-                      value={Math.min(100, (subject.used_bytes / libraryLimit) * 100)}
-                    />
-                  </div>
-                )}
-                {!composer && hasSources && !showSearch && addSource}
+                {!composer && addSource}
               </div>
               {full && !composer && <Notice>Storage is full. Remove a source to make room.</Notice>}
-              {composer ? (
-                <Card className="library-composer">
-                  <CardContent>
-                    <form noValidate onSubmit={saveSource} className="library-form">
-                      <div className="library-content-heading">
-                        <h3 ref={composerHeading} tabIndex={-1}>
-                          {editing ? 'Edit source' : 'Add source'}
-                        </h3>
-                        <input
-                          hidden
-                          ref={upload}
-                          type="file"
-                          accept=".pdf,.txt,.md,.markdown"
-                          onChange={(event) => {
-                            const file = event.target.files?.[0]
-                            event.target.value = ''
-                            if (!file) return
-                            if (content.trim()) setPendingFile(file)
-                            else void readFile(file)
-                          }}
-                        />
-                        {progress ? (
-                          <div className="library-actions">
-                            <span role="status">{progress}</span>
+              <div className={composer ? 'library-editor-wrap' : 'library-collection'}>
+                {composer ? (
+                  <Card className="library-composer">
+                    <CardContent>
+                      <form noValidate onSubmit={saveSource} className="library-form">
+                        <div className="library-content-heading">
+                          <div className="library-composer-title">
+                            <h2 ref={composerHeading} tabIndex={-1}>{editing ? 'Edit source' : 'Add source'}</h2>
+                            <FieldDescription id="import-hint"><span className="max-md:hidden">Import text from a </span>PDF, TXT or Markdown<span className="max-md:hidden"> file.</span></FieldDescription>
+                          </div>
+                          <input
+                            hidden
+                            ref={upload}
+                            type="file"
+                            accept=".pdf,.txt,.md,.markdown"
+                            onChange={(event) => {
+                              const file = event.target.files?.[0]
+                              event.target.value = ''
+                              if (!file) return
+                              if (textHidden || content.trim()) setPendingFile(file)
+                              else void readFile(file)
+                            }}
+                          />
+                          {progress ? (
+                            <div className="library-actions">
+                              <span role="status">{progress}</span>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => importController.current?.abort()}
+                              >
+                                Cancel import
+                              </Button>
+                            </div>
+                          ) : (
                             <Button
                               type="button"
                               variant="outline"
-                              onClick={() => importController.current?.abort()}
+                              disabled={busy}
+                              aria-describedby="import-hint"
+                              onClick={() => upload.current?.click()}
                             >
-                              Cancel import
+                              {textHidden || content.trim() ? <>Replace<span className="max-md:hidden"> from</span> file</> : 'Import file'}
                             </Button>
-                          </div>
-                        ) : (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            disabled={busy}
-                            aria-describedby="import-hint"
-                            onClick={() => upload.current?.click()}
-                          >
-                            {content.trim() ? 'Replace from file' : 'Import file'}
-                          </Button>
+                          )}
+                        </div>
+                        <FieldError>{importError}</FieldError>
+                        {importNotice && (
+                          <p role="status" className="text-sm">
+                            {importNotice}
+                          </p>
                         )}
-                      </div>
-                      <FieldDescription id="import-hint">
-                        PDF, TXT or Markdown. Only text is saved.
-                      </FieldDescription>
-                      <FieldError>{importError}</FieldError>
-                      {importNotice && (
-                        <p role="status" className="text-sm">
-                          {importNotice}
-                        </p>
-                      )}
-                      <fieldset disabled={busy} className="library-form">
-                        <div className="library-form-row">
+                        <fieldset disabled={busy} className="library-form">
+                          <div className="library-form-row">
+                            <Field>
+                              <FieldLabel htmlFor="source-title">Title</FieldLabel>
+                              <Input
+                                id="source-title"
+                                placeholder="e.g. Chapter 3 · Motion"
+                                onBlur={() => touch((previous) => ({ ...previous, title: true }))}
+                                aria-invalid={Boolean(titleError)}
+                                aria-describedby={titleError ? 'source-title-error' : undefined}
+                                maxLength={160}
+                                required
+                                value={title}
+                                onChange={(event) => {
+                                  touch((previous) => ({ ...previous, title: true }))
+                                  setFormError('')
+                                  setImportError('')
+                                  setTitle(event.target.value)
+                                }}
+                              />
+                              <FieldError id="source-title-error">{titleError}</FieldError>
+                            </Field>
+                            <SelectField
+                              label="Type"
+                              isDisabled={busy}
+                              options={kindOptions}
+                              value={kind}
+                              onChange={(value) => setKind(value as SourceKind)}
+                            />
+                          </div>
                           <Field>
-                            <FieldLabel htmlFor="source-title">Title</FieldLabel>
-                            <Input
-                              id="source-title"
-                              placeholder="e.g. Chapter 3 · Motion"
-                              onBlur={() => touch((previous) => ({ ...previous, title: true }))}
-                              aria-invalid={Boolean(titleError)}
-                              aria-describedby={titleError ? 'source-title-error' : undefined}
-                              maxLength={160}
+                            <FieldLabel htmlFor="source-content">Content</FieldLabel>
+                            {textHidden ? (
+                              <Button type="button" id="source-content" variant="outline" disabled={busy}
+                                className="library-reveal-text" aria-label={loadingText ? "Loading content" : "Show content"} aria-busy={loadingText} onClick={() => void revealText()}>
+                                <span className="library-preview-sample" aria-hidden="true">
+                                  Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer posuere erat a ante venenatis dapibus.
+                                  Donec ullamcorper nulla non metus auctor fringilla. Sed posuere consectetur est at lobortis.
+                                </span>
+                                <span className="library-preview-action">
+                                  <BookOpen aria-hidden="true" />
+                                  {loadingText ? 'Loading content…' : 'Show content'}
+                                </span>
+                              </Button>
+                            ) : <Textarea
+                              id="source-content"
+                              onBlur={() => touch((previous) => ({ ...previous, content: true }))}
+                              aria-invalid={Boolean(contentError)}
+                              aria-describedby={contentError ? 'source-content-error source-capacity' : 'source-capacity'}
+                              className="library-text"
                               required
-                              value={title}
+                              value={content}
                               onChange={(event) => {
-                                touch((previous) => ({ ...previous, title: true }))
+                                touch((previous) => ({ ...previous, content: true }))
                                 setFormError('')
                                 setImportError('')
-                                setTitle(event.target.value)
+                                setImportNotice('')
+                                setContent(event.target.value)
                               }}
+                              placeholder="Paste notes, test questions or past paper text here…"
                             />
-                            <FieldError id="source-title-error">{titleError}</FieldError>
+                            }
+                            <FieldError id="source-content-error">{contentError}</FieldError>
                           </Field>
-                          <SelectField
-                            label="Type"
-                            isDisabled={busy}
-                            options={kindOptions}
-                            value={kind}
-                            onChange={(value) => setKind(value as SourceKind)}
-                          />
-                        </div>
-                        <Field>
-                          <FieldLabel htmlFor="source-content">Content</FieldLabel>
-                          <Textarea
-                            id="source-content"
-                            onBlur={() => touch((previous) => ({ ...previous, content: true }))}
-                            aria-invalid={Boolean(contentError)}
-                            aria-describedby={contentError ? 'source-content-error source-capacity' : 'source-capacity'}
-                            className="library-text"
-                            required
-                            value={content}
-                            onChange={(event) => {
-                              touch((previous) => ({ ...previous, content: true }))
-                              setFormError('')
-                              setImportError('')
-                              setImportNotice('')
-                              setContent(event.target.value)
-                            }}
-                            placeholder="Paste notes, test questions or past paper text here…"
-                          />
-                          <FieldError id="source-content-error">{contentError}</FieldError>
-                          <FieldDescription id="source-capacity">
-                            After saving, {subject.name} would use {formatBytes(projectedUsage)} of its 10 MB limit.
-                            {' '}Each subject has its own limit.
-                          </FieldDescription>
-                        </Field>
-                        <FieldError>{formError}</FieldError>
-                        <div className="library-actions">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            disabled={busy}
-                            onClick={() => (sourceDirty ? setDiscard(true) : closeEditor())}
-                          >
-                            Cancel
-                          </Button>
-                          <Button type="submit" disabled={busy || !sourceDirty} aria-busy={saving}>
-                            {saving ? 'Saving…' : editing ? 'Save changes' : 'Save source'}
-                          </Button>
-                        </div>
-                      </fieldset>
-                    </form>
-                  </CardContent>
-                </Card>
-              ) : hasSources && showSearch ? (
-                <div className="library-toolbar">
-                  <Field>
-                    <FieldLabel htmlFor="source-search" className="sr-only">
-                      Find a source
-                    </FieldLabel>
-                    <Input
-                      id="source-search"
-                      type="search"
-                      placeholder="Find a source…"
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                    />
-                  </Field>
-                  {addSource}
-                </div>
-              ) : null}
-              {composer ? null : sourceLoading ? (
-                <div role="status" aria-label="Loading sources" className="library-form">
-                  <Skeleton className="h-20" />
-                  <Skeleton className="h-20" />
-                </div>
-              ) : filtered.length ? (
-                <ul className="library-source-list">
-                  {filtered.map((item) => (
-                    <li key={item.id}>
-                      <Button
-                        variant="ghost"
-                        className="library-source-open"
-                        disabled={busy}
-                        aria-label={'Edit ' + item.title}
-                        onClick={() => void openSource(item)}
-                      >
-                        <span className="library-source-info">
-                          <strong>{item.title}</strong>
-                          <span>
-                            {kindNames[item.kind]} · {formatBytes(item.byte_size)} ·{' '}
-                            {new Date(item.created_at).toLocaleDateString('en-GB', {
-                              day: 'numeric',
-                              month: 'short',
-                              year: 'numeric',
-                            })}
-                          </span>
-                        </span>
-                        {opening === item.id ? (
-                          <span role="status">Opening…</span>
-                        ) : (
-                          <ChevronRight aria-hidden="true" />
-                        )}
-                      </Button>
-                      <div className="library-actions">
+                          <FieldError>{formError}</FieldError>
+                          {sourceConflict && (
+                            <Notice error>
+                              This source changed or was removed after you opened it.
+                              Your edits are still here. Save them as a new source.
+                            </Notice>
+                          )}
+                          {editing && !sourceDirty && !sourceConflict && !busy && <SaveOfflineSource key={editing.id} userId={userId}
+                            source={{ id: editing.id, title: editing.title, subject: subject.name, version: editing.version }}
+                            loadContent={() => textHidden ? fetchSourceText(editing) : Promise.resolve(originalText)} />}
+                          <div className="library-composer-footer">
+                            <FieldDescription id="source-capacity">
+                              {subject.name} storage after save: {formatBytes(projectedUsage)} / 10 MB
+                            </FieldDescription>
+                            <div className="library-actions">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              disabled={busy}
+                              onClick={() => (sourceDirty ? setDiscard(true) : closeEditor())}
+                            >
+                              Cancel
+                            </Button>
+                            <Button type="submit" disabled={busy || (!sourceDirty && !sourceConflict)} aria-busy={saving}>
+                              {saving ? 'Saving…' : sourceConflict ? 'Save as new source' : editing ? 'Save changes' : 'Save source'}
+                            </Button>
+                            </div>
+                          </div>
+                        </fieldset>
+                      </form>
+                    </CardContent>
+                  </Card>
+                ) : sourceToolbar}
+                {composer ? null : sourceLoading ? (
+                  <LoadingRegion label="Loading sources"><LoadingRows count={4} /></LoadingRegion>
+                ) : filtered.length ? (
+                  <ul className="library-source-list">
+                    {filtered.map((item) => (
+                      <li key={item.id}>
                         <Button
                           variant="ghost"
+                          id={'library-source-' + item.id}
+                          className="library-source-open"
                           disabled={busy}
-                          aria-label={'Remove source ' + item.title}
-                          onClick={() => {
-                            toast.dismiss('library-result')
-                            setRemoveError('')
-                            setRemove({ id: item.id, name: item.title })
-                          }}
+                          aria-label={'Edit ' + item.title}
+                          onClick={() => void openSource(item)}
                         >
-                          <Trash2 />
+                          <span className="library-file-icon" data-kind={item.kind} aria-hidden="true">
+                            {item.kind === 'notes' ? <BookOpen /> : item.kind === 'test' || item.kind === 'past_paper' ? <ClipboardList /> : <TestPaper />}
+                          </span>
+                          <span className="library-source-info">
+                            <strong>{item.title}</strong>
+                            <span>
+                              {kindNames[item.kind]} · {formatBytes(item.byte_size)} ·{' '}
+                              {new Date(item.created_at).toLocaleDateString('en-GB', {
+                                day: 'numeric',
+                                month: 'short',
+                                year: 'numeric',
+                              })}
+                            </span>
+                          </span>
+                          <ChevronRight aria-hidden="true" />
                         </Button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                !error && (
-                  <Empty
-                    pose={hasSources ? 'search' : 'peek'}
-                    title={hasSources ? 'No matching sources' : 'No sources yet'}
-                    description={
-                      hasSources
-                        ? 'Try a different title or clear your search.'
-                        : 'Add notes, tests or past papers to generate questions.'
-                    }
-                    action={
-                      hasSources ? (
-                        <Button
-                          variant="outline"
-                          onClick={() => {
-                            setSearch('')
-                            document.getElementById('source-search')?.focus()
-                          }}
-                        >
-                          Clear search
-                        </Button>
-                      ) : (
-                        addSource
-                      )
-                    }
-                  />
-                )
-              )}
+                        <div className="library-actions">
+                          <Button
+                            variant="ghost"
+                            disabled={busy}
+                            aria-label={'Remove source ' + item.title}
+                            onClick={() => {
+                              toast.dismiss('library-result')
+                              setRemoveError('')
+                              removalResolved.current = false
+                              setRemove({ id: item.id, name: item.title, version: item.version })
+                            }}
+                          >
+                            <Trash2 />
+                          </Button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  !error && (
+                    <Empty
+                      pose={hasSources ? 'search' : 'peek'}
+                      title={hasSources ? 'No matching sources' : 'No sources yet'}
+                      description={
+                        hasSources
+                          ? 'Try a different title or clear your search.'
+                          : 'Add notes, tests or past papers to generate questions.'
+                      }
+                      action={
+                        hasSources ? (
+                          <Button
+                            variant="outline"
+                            onClick={() => {
+                              setSearch('')
+                              document.getElementById('source-search')?.focus()
+                            }}
+                          >
+                            Clear search
+                          </Button>
+                        ) : undefined
+                      }
+                    />
+                  )
+                )}
+              </div>
             </>
           )}
         </section>
@@ -755,11 +837,12 @@ export function Library({ client }: { client: Backend }) {
       </Dialog>
       <Dialog
         open={!!remove}
+        onOpenChangeComplete={open => { if (!open) restoreFocus() }}
         onOpenChange={(open) => {
           if (!busy && !open) setRemove(null)
         }}
       >
-        <DialogContent className="library-dialog">
+        <DialogContent className="library-dialog" finalFocus={() => !removalResolved.current}>
           <DialogHeader>
             <DialogTitle>Remove source?</DialogTitle>
             <DialogDescription className="[overflow-wrap:anywhere]">
@@ -798,7 +881,10 @@ export function Library({ client }: { client: Backend }) {
           <div className="library-actions">
             <Button
               onClick={() => {
-                if (leaveSubject) setSelected(leaveSubject)
+                if (leaveSubject) {
+                  returnTarget.current = null
+                  setSelected(leaveSubject)
+                }
                 if (discard) closeEditor()
                 setLeaveSubject(null)
                 setDiscard(false)

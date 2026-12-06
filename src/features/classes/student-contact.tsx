@@ -1,46 +1,23 @@
-import { useEffect, useState } from 'react'
-import { EnvelopeSimpleIcon } from '@phosphor-icons/react'
-import { listClassStudentLogins, type Backend } from '../../data/backend'
+import { useWorkspaceToast } from '../../components/workspace-notifications'
+import { CopyIcon } from '@phosphor-icons/react/dist/csr/Copy'
+import { EnvelopeSimpleIcon } from '@phosphor-icons/react/dist/csr/EnvelopeSimple'
+import type { Backend } from '../../data/backend'
+import { useClassStudentLogins } from './use-class-student-logins'
 import { Button } from '../../components/ui/button'
 import { Skeleton } from '../../components/ui/skeleton'
-
-import type { StudentLogin } from '../../domain/classroom'
-
-type Lookup = {
-  classId: string
-  studentId: string
-  login?: StudentLogin
-  failed?: boolean
-}
+import { LoadingRegion } from '../../components/loading-layout'
 
 export function useStudentContact(client: Backend, classId: string | undefined, studentId: string) {
-  const [lookup, setLookup] = useState<Lookup | null>(null)
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    if (!classId) return
-    let current = true
-    setLookup(null)
-    void listClassStudentLogins(client, classId)
-      .then((rows) => {
-        if (!current) return
-        const own = rows.find((row) => row.student_id === studentId)
-        setLookup({ classId, studentId, login: own })
-      })
-      .catch(() => {
-        if (current) setLookup({ classId, studentId, failed: true })
-      })
-    return () => {
-      current = false
-    }
-  }, [client, classId, studentId, attempt])
-
-  const result = lookup && lookup.classId === classId && lookup.studentId === studentId ? lookup : null
-
-  return { result, retry: () => setAttempt((value) => value + 1) }
+  const { logins, error, loading, retry } = useClassStudentLogins(client, classId, '', studentId)
+  return {
+    result: loading ? null : { login: logins.get(studentId), failed: Boolean(error) },
+    retry,
+  }
 }
 
 export function StudentContact({ result, retry }: ReturnType<typeof useStudentContact>) {
+  const toast = useWorkspaceToast()
+  const email = result?.login?.username
   return (
     <section aria-label="Student contact" className="flex min-w-0 flex-wrap items-start gap-3">
       <EnvelopeSimpleIcon
@@ -50,12 +27,11 @@ export function StudentContact({ result, retry }: ReturnType<typeof useStudentCo
       <div className="grid min-w-0 flex-1 gap-1">
         <h2 className="text-sm font-semibold">Login email</h2>
         {!result ? (
-          <div role="status">
+          <LoadingRegion label="Loading login email…">
             <Skeleton className="h-4 w-48 max-w-full" />
-            <span className="sr-only">Loading login email…</span>
-          </div>
+          </LoadingRegion>
         ) : result.failed ? (
-          <div role="status" className="flex flex-wrap items-center gap-2">
+          <div role="alert" className="flex flex-wrap items-center gap-2">
             <p className="text-sm text-muted-foreground">
               Could not load account details or editing permissions.
             </p>
@@ -69,6 +45,20 @@ export function StudentContact({ result, retry }: ReturnType<typeof useStudentCo
           </p>
         )}
       </div>
+      {email && (
+        <Button type="button" size="icon" variant="ghost" className="size-11"
+          aria-label="Copy login email" title="Copy login email"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(email)
+              toast.success('Login email copied.')
+            } catch {
+              toast.info('Select the email address and copy it manually.')
+            }
+          }}>
+          <CopyIcon aria-hidden />
+        </Button>
+      )}
     </section>
   )
 }

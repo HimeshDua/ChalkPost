@@ -1,6 +1,4 @@
 import { useEffect, useState } from 'react'
-import { Moon, Sun } from '../components/icons'
-import { SidebarMenuButton } from '../components/ui/sidebar'
 
 const key = 'chalkpost.theme'
 
@@ -12,7 +10,7 @@ function apply(dark: boolean) {
     ?.setAttribute('content', dark ? '#171717' : '#ffffff')
 }
 
-export function ThemeToggle() {
+export function useTheme() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
   useEffect(() => {
     const sync = (event: StorageEvent) => {
@@ -24,20 +22,14 @@ export function ThemeToggle() {
     window.addEventListener('storage', sync)
     return () => window.removeEventListener('storage', sync)
   }, [])
-  function toggle() {
-    apply(!dark)
-    setDark(!dark)
+  function changeTheme(next: boolean) {
+    apply(next)
+    setDark(next)
     try {
-      localStorage.setItem(key, dark ? 'light' : 'dark')
+      localStorage.setItem(key, next ? 'dark' : 'light')
     } catch {
       // The current tab can still switch themes when storage is unavailable.
     }
   }
-  return (
-    <SidebarMenuButton type="button" tooltip={dark ? 'Light mode' : 'Dark mode'} onClick={toggle} aria-label={`Switch to ${dark ? 'light' : 'dark'} mode`}>
-      {dark ? <Sun size={18} /> : <Moon size={18} />}
-      <span>{dark ? 'Light' : 'Dark'} mode</span>
-    </SidebarMenuButton>
-  )
+  return { dark, changeTheme }
 }
-

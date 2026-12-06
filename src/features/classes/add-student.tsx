@@ -2,7 +2,8 @@ import { useWorkspaceToast } from '../../components/workspace-notifications'
 import { useId, useState, type FormEvent } from 'react'
 import type { Backend } from '../../data/backend'
 import { errorMessage } from '../../data/backend'
-import { LockSimpleIcon, UserPlusIcon } from '@phosphor-icons/react'
+import { LockSimpleIcon } from '@phosphor-icons/react/dist/csr/LockSimple'
+import { UserPlusIcon } from '@phosphor-icons/react/dist/csr/UserPlus'
 import { ClassAvatar } from '../../components/class-avatar'
 import { Plus } from '../../components/icons'
 import { Button } from '../../components/ui/button'
@@ -35,11 +36,13 @@ export function AddStudent({
   client,
   classId,
   className,
+  avatarKey,
   onAdded,
 }: {
   client: Backend
   classId: string
   className: string
+  avatarKey?: string | null
   onAdded: (message: string) => void
 }) {
   const toast = useWorkspaceToast()
@@ -78,13 +81,12 @@ export function AddStudent({
     try {
       await enrollStudent(client, result.data)
       setOpen(false)
-      toast.success('Student added.', { id: 'add-student-error' })
+      toast.success('Student added.')
       onAdded(
         `${result.data.name} was added to ${className}. Share their login email and password privately.`,
       )
     } catch (cause) {
       setFailure(errorMessage(cause))
-      toast.error('Could not add student. Check the form and try again.', { id: 'add-student-error' })
     } finally {
       setBusy(false)
     }
@@ -106,10 +108,10 @@ export function AddStudent({
       </DialogTrigger>
       <DialogContent
         showCloseButton={!busy}
-        className="enroll-dialog gap-0 rounded-[var(--radius)] p-0 sm:max-w-md"
+        className="enroll-dialog gap-0 rounded-xl bg-muted p-1 sm:max-w-md"
       >
-        <DialogHeader className="flex-row items-center gap-3 border-b px-5 py-4">
-          <ClassAvatar name={className} />
+        <DialogHeader className="flex-row items-center gap-3 px-3 py-3 pr-12">
+          <ClassAvatar classId={classId} avatarKey={avatarKey} />
           <div className="min-w-0">
             <DialogTitle className="text-base font-semibold leading-snug">Add student</DialogTitle>
             <DialogDescription className="mt-0.5 text-[0.8125rem]">{className}</DialogDescription>
@@ -119,9 +121,9 @@ export function AddStudent({
           onSubmit={submit}
           noValidate
           aria-busy={busy}
-          className="flex min-w-0 flex-col"
+          className="flex min-w-0 flex-col rounded-[var(--radius)] border bg-background shadow-xs"
         >
-          <FieldGroup className="gap-4 px-5 py-5">
+          <FieldGroup className="gap-4 p-4 sm:p-5 [&_label]:text-sm [&_label]:font-medium [&_label]:leading-5">
             <Field data-invalid={Boolean(errors.name)}>
               <FieldLabel htmlFor={id + '-name'}>Student name</FieldLabel>
               <Input
@@ -174,7 +176,7 @@ export function AddStudent({
                 }}
               />
               <FieldDescription className="text-xs" id={id + '-email-hint'}>
-                This email can’t be changed later.
+                You cannot change this email later.
               </FieldDescription>
               {errors.email && (
                 <FieldError id={id + '-email-error'}>{errors.email}</FieldError>
@@ -201,10 +203,10 @@ export function AddStudent({
             )}
             <p className="flex items-start gap-2 text-xs leading-5 text-muted-foreground">
               <LockSimpleIcon size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
-              Share the login privately. No email is sent.
+              Share the login privately. We won’t send an email.
             </p>
           </FieldGroup>
-          <div className="flex flex-wrap justify-end gap-2 border-t bg-muted/30 px-5 py-3.5">
+          <div className="grid grid-cols-2 gap-3 rounded-b-[var(--radius)] border-t bg-muted/20 px-4 py-3 sm:px-5 [&_button]:min-h-11 [&_button]:whitespace-normal [&_button]:px-2">
             <Button
               type="button"
               variant="outline"
@@ -215,7 +217,7 @@ export function AddStudent({
             </Button>
             <Button type="submit" disabled={busy}>
               <UserPlusIcon size={16} aria-hidden="true" />
-              {busy ? 'Adding student…' : 'Add student'}
+              {busy ? 'Adding student\u2026' : 'Add student'}
             </Button>
           </div>
         </form>

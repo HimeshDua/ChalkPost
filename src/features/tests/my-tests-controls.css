@@ -1,0 +1,67 @@
+.my-tests-tab-mobile,
+.my-tests-tools .my-tests-filter-toggle,
+.my-tests-tools .my-tests-clear { display: none; }
+.my-tests-subject { display: contents; }
+
+@media (width < 48rem) {
+  .student-records[data-my-tests-controls] .class-record-tabs {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 4px 6px;
+    padding-block: 4px 0;
+    border-bottom: 0;
+    overflow: visible;
+  }
+  .student-records[data-my-tests-controls] .class-record-tabs [data-slot="chip"],
+  .my-tests-tab-desktop { display: none; }
+  .my-tests-tab-mobile { display: inline; }
+
+  .student-records .my-tests-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+  }
+  .student-records .my-tests-tools .people-search {
+    display: flex;
+    align-items: center;
+    width: auto;
+    min-height: 44px;
+  }
+  .student-records .my-tests-tools .people-search input {
+    height: 36px;
+    min-height: 36px;
+    font-size: 1rem;
+  }
+  .student-records .my-tests-tools .my-tests-filter-toggle {
+    display: inline-flex;
+    position: relative;
+    height: auto;
+    min-height: 36px;
+    margin-block: 4px;
+    padding: 6px 10px;
+    line-height: 1.25;
+    touch-action: manipulation;
+  }
+  .student-records .my-tests-tools .my-tests-filter-toggle::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+  .student-records .my-tests-tools .my-tests-clear {
+    display: inline-flex;
+    grid-column: 1 / -1;
+    justify-self: start;
+    min-height: 44px;
+    margin-inline-start: 0;
+    white-space: normal;
+    text-align: start;
+  }
+  .student-records .my-tests-tools .my-tests-subject { display: none; }
+  .student-records .my-tests-tools .my-tests-subject[data-open="true"] {
+    display: block;
+    grid-column: 1 / -1;
+    min-width: 0;
+    margin-inline-start: 0;
+  }
+  .student-records .my-tests-tools .student-subject-filter { width: 100%; }
+}

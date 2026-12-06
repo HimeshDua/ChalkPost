@@ -158,3 +158,14 @@ export function testEditorSchema({
       recipients: input.audience === 'class' ? null : [...new Set(input.selected)].sort(),
     }))
 }
+
+export function marksValidator(maximum: number, report?: (message: string) => void) {
+  let schema: ReturnType<typeof marksSchema> | undefined
+  return (value: unknown) => {
+    schema ??= marksSchema(maximum)
+    const result = schema.safeParse(value)
+    const message = result.success ? '' : (result.error.issues[0]?.message ?? 'Enter valid marks.')
+    report?.(message)
+    return { ...result, message }
+  }
+}
