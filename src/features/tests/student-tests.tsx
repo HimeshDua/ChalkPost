@@ -35,19 +35,19 @@ import {
   EmptyTitle,
   EmptyDescription,
 } from '../../components/ui/empty'
-import { Progress } from '../../components/ui/progress'
 import { Tabs } from '@base-ui/react/tabs'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
 import { Input } from '../../components/ui/input'
 import '../classes/class-roster-table.css'
 import { gradeResult, marksStatus } from '../../domain/classroom'
 import type { Assignment, Test } from '../../domain/classroom'
-import { ChevronRight, ClipboardList } from '../../components/icons'
+import { ChevronRight } from '../../components/icons'
 import { filterStudentTests, matchesAssignment } from './filters'
 import type { StudentView } from './filters'
 import { Notice, PageHeader, SelectField, Status } from '../../components/classroom'
 import '../../styles/people.css'
 import './student.css'
+import './student-detail.css'
 
 const views = [
   {
@@ -151,7 +151,7 @@ export function StudentTests({ assigned }: Pick<ReturnType<typeof studentDashboa
         <Tabs.List className="class-record-tabs" aria-label="Filter your tests">
           {views.map(option => (
             <Tabs.Tab key={option.id} value={option.id} ref={option.id === 'pending' ? reviewTab : undefined}>
-              {option.label}
+              {option.id === 'open' ? <span>Awaiting<span className="student-tab-tail"> marks</span></span> : option.label}
               <Chip label={String(matching.filter(({ assignment }) => matchesAssignment(assignment, option.id)).length)} />
             </Tabs.Tab>
           ))}
@@ -199,7 +199,7 @@ export function StudentTests({ assigned }: Pick<ReturnType<typeof studentDashboa
                     const result = !assignment.absent_at && assignment.approved_marks !== null
                       ? gradeResult(assignment.approved_marks, test.max_marks) : null
                     return (
-                      <tr role="row" key={test.id} className="class-roster-row">
+                      <tr role="row" key={test.id} className="class-roster-row" data-graded={!!result}>
                         <th role="rowheader" scope="row" className="class-roster-student">
                           <a className="class-roster-profile" href={'#' + studentTestPath(test.id)}>
                             <SubjectIcon subject={test.subject} size={32} className="shrink-0" />
@@ -207,7 +207,8 @@ export function StudentTests({ assigned }: Pick<ReturnType<typeof studentDashboa
                               <strong>{test.title}</strong>
                               <span className="class-roster-login">
                                 {test.subject}{marks === null && ` · ${test.max_marks} marks`}
-                                {assignment.group_label && ' · ' + sharedLabel(assignment)}
+                                {marks !== null && <span className="student-mobile-marks"><span> · </span>{marks} / {test.max_marks} marks</span>}
+                                {assignment.group_label && <span className="student-group"><span> · </span>{sharedLabel(assignment)}</span>}
                               </span>
                             </span>
                           </a>
@@ -313,117 +314,106 @@ export function StudentTest({
           <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <SubjectLabel subject={test.subject} />
             {test.published_at && <time dateTime={test.published_at}>Assigned {dateLabel(test.published_at)}</time>}
-            <span>{test.max_marks} marks</span>
+            {!result && <span>{test.max_marks} marks</span>}
             {assignment.group_label && <span>{sharedLabel(assignment)}</span>}
           </span>
         }
       />
-      <div
-        className="people-test-detail"
-        data-reviewed={result !== null || status === 'Absent'}
-      >
-        <QuestionPaper test={test} headingId="student-questions-heading" />
-        <Card
-          className="people-marks-panel gap-0"
-          role="region"
-          aria-labelledby="your-marks-heading"
-        >
-          <header>
-            <h2 id="your-marks-heading">
-              {result ? 'Your result' : status === 'Absent' ? 'Attendance' : 'Your marks'}
-            </h2>
-            <Status label={status} />
-          </header>
-          <CardContent className="people-marks-body">
-            {error && <Notice error>{error}</Notice>}
-            {result ? (
-              <>
-                <dl className="people-result">
-                  <div>
-                    <dt>Final marks</dt>
-                    <dd>
-                      {approved}
-                      <small> / {test.max_marks}</small>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Grade</dt>
-                    <dd>{result.grade}</dd>
-                  </div>
-                </dl>
-                <div className="people-score">
-                  <div className="student-score-label"><span>Percentage score</span><strong>{result.percentage}%</strong></div>
-                  <Progress
-                    value={result.percentage}
-                    max={100}
-                    aria-label="Percentage score"
-                  />
-                </div>
-                {assignment.submitted_marks !== null &&
-                  assignment.submitted_marks !== approved && (
-                    <p>
-                      Your teacher adjusted your submitted mark of{' '}
-                      {assignment.submitted_marks}.
-                    </p>
-                  )}
-              </>
-            ) : status === 'Absent' ? (
-              <div className="student-attendance">
-                <span className="people-resource-icon"><ClipboardList size={20} /></span>
-                <p>Your teacher marked you absent for this test. Contact your teacher if this needs to change.</p>
-              </div>
-            ) : (
-              <form
-                className="people-marks-form"
-                key={assignment.submitted_at ?? 'no-submission'}
-                onSubmit={submit}
-                noValidate
-              >
-                <Field data-invalid={Boolean(marksError)}>
-                  <FieldLabel htmlFor="student-marks">
-                    Marks out of {test.max_marks}
-                  </FieldLabel>
-                  <MarksInput
-                    id="student-marks"
-                    aria-invalid={Boolean(marksError)}
-                    aria-describedby={`student-marks-hint${marksError ? ' student-marks-error' : ''}`}
-                    name="marks"
-                    enterKeyHint="done"
-                    type="text"
-                    maxLength={32}
-                    required
-                    onChange={(event) => {
-                      setError('')
-                      validateMarks(event.target.value)
-                    }}
-                    onBlur={(event) => validateMarks(event.target.value)}
-                    defaultValue={
-                      assignment.submitted_marks?.toString() ?? ''
-                    }
-                    disabled={busy}
-                  />
-                  <FieldDescription id="student-marks-hint">
-                    {assignment.submitted_marks === null
-                      ? 'You can edit your marks until your teacher approves them.'
-                      : `You submitted ${assignment.submitted_marks} out of ${test.max_marks}. You can update this until approval.`}
-                  </FieldDescription>
-                  {marksError && (
-                    <FieldError id="student-marks-error">
-                      {marksError}
-                    </FieldError>
-                  )}
-                </Field>
-                <Button className="w-full" type="submit" disabled={busy}>
-                  {busy
-                    ? 'Submitting…'
-                    : assignment.submitted_marks === null
-                      ? 'Submit marks'
-                      : 'Update marks'}
-                </Button>
-              </form>
+      <div className="student-detail-content">
+        {result ? (
+          <section className="class-stats student-detail-result" aria-label="Your approved result">
+            <div className="student-detail-state-heading">
+              <h2>Your result</h2>
+              <Status label={status} />
+            </div>
+            <div className="class-stats-grid">
+              <StatCard title="Final marks" value={<>{approved}<small> / {test.max_marks}</small></>}
+                detail={<p>Your teacher has approved these marks.</p>}>
+                <ResultProgress label="Marks earned" value={approved ?? 0} total={test.max_marks} />
+              </StatCard>
+              <StatCard title="Percentage" value={result.percentage + '%'}
+                detail={<p>Your approved marks divided by {test.max_marks}, shown as a percentage.</p>} />
+              <StatCard title="Grade" value={result.grade}
+                detail={<p>Your grade is based on your approved percentage score.</p>} />
+            </div>
+            {assignment.submitted_marks !== null && assignment.submitted_marks !== approved && (
+              <p className="student-detail-adjustment">
+                Your teacher adjusted your submitted mark of {assignment.submitted_marks}.
+              </p>
             )}
-          </CardContent>
-        </Card>
+          </section>
+        ) : (
+          <Card
+            className="student-detail-state gap-0"
+            role="region"
+            aria-labelledby="your-marks-heading"
+          >
+            <header>
+              <h2 id="your-marks-heading">
+                {status === 'Absent' ? 'Attendance' : 'Your marks'}
+              </h2>
+              <Status label={status} />
+            </header>
+            <CardContent className="student-detail-state-body">
+              {error && <Notice error>{error}</Notice>}
+              {status === 'Absent' ? (
+                <div className="student-detail-attendance">
+                  <p>Your teacher marked you absent for this test. Contact your teacher if this needs to change.</p>
+                </div>
+              ) : (
+                <form
+                  className="student-detail-marks-form"
+                  key={assignment.submitted_at ?? 'no-submission'}
+                  onSubmit={submit}
+                  noValidate
+                >
+                  <Field data-invalid={Boolean(marksError)}>
+                    <FieldLabel htmlFor="student-marks">
+                      Marks out of {test.max_marks}
+                    </FieldLabel>
+                    <MarksInput
+                      id="student-marks"
+                      aria-invalid={Boolean(marksError)}
+                      aria-describedby={`student-marks-hint${marksError ? ' student-marks-error' : ''}`}
+                      name="marks"
+                      enterKeyHint="done"
+                      type="text"
+                      maxLength={32}
+                      required
+                      onChange={(event) => {
+                        setError('')
+                        validateMarks(event.target.value)
+                      }}
+                      onBlur={(event) => validateMarks(event.target.value)}
+                      defaultValue={
+                        assignment.submitted_marks?.toString() ?? ''
+                      }
+                      disabled={busy}
+                    />
+                    <FieldDescription id="student-marks-hint">
+                      {assignment.submitted_marks === null
+                        ? 'You can edit your marks until your teacher approves them.'
+                        : `You submitted ${assignment.submitted_marks} out of ${test.max_marks}. You can update this until approval.`}
+                    </FieldDescription>
+                    {marksError && (
+                      <FieldError id="student-marks-error">
+                        {marksError}
+                      </FieldError>
+                    )}
+                  </Field>
+                  <Button type="submit" disabled={busy}>
+                    {busy
+                      ? 'Submitting…'
+                      : assignment.submitted_marks === null
+                        ? 'Submit marks'
+                        : 'Update marks'}
+                  </Button>
+                </form>
+              )}
+            </CardContent>
+          </Card>
+        )}
+        <QuestionPaper test={test} headingId="student-questions-heading" />
       </div>
     </div>
   )

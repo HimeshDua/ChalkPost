@@ -1,0 +1,74 @@
+.student-detail-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+
+.student-detail-state,
+.student-detail-result { min-width: 0; }
+
+.student-detail-state > header,
+.student-detail-state-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.student-detail-state > header {
+  padding: 12px 16px;
+  border-block-end: 1px solid var(--border);
+}
+
+.student-detail-state-heading { margin-block-end: 12px; }
+.student-detail-state > header h2,
+.student-detail-state-heading h2 { font-size: 1rem; font-weight: 600; line-height: 1.4; }
+
+.student-detail-state-body {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+
+.student-detail-marks-form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  max-width: 42rem;
+}
+
+.student-detail-marks-form [data-slot="input"] {
+  max-width: 20rem;
+  min-height: 38px;
+  font-variant-numeric: tabular-nums;
+}
+
+.student-detail-marks-form > button { justify-self: start; }
+.student-detail-marks-form [data-slot="field-error"] { color: var(--destructive); }
+.student-detail-attendance p,
+.student-detail-adjustment {
+  max-width: 70ch;
+  color: var(--muted-foreground);
+  font-size: .875rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.student-detail-adjustment { margin-block-start: 12px; }
+
+@container (max-width: 37rem) {
+  .student-detail-result .class-stat-progress { order: -1; }
+}
+
+@media (any-pointer: coarse) {
+  .student-detail-marks-form [data-slot="input"] { min-height: 44px; font-size: 1rem; }
+  .student-detail-marks-form > button { min-height: 44px; }
+}
+
+@container workspace (max-width: 30rem) {
+  .student-detail-state > header { padding-inline: 12px; }
+  .student-detail-state-body { padding: 12px; }
+  .student-detail-marks-form [data-slot="input"] { max-width: none; font-size: 1rem; }
+  .student-detail-marks-form > button { width: 100%; }
+}

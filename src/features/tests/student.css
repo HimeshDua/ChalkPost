@@ -2,28 +2,6 @@
 .student-workspace .page-heading { margin-bottom: 24px; }
 .student-workspace .heading-row { align-items: center; }
 .student-workspace .heading-row > div { min-width: 0; }
-.student-detail .people-marks-panel { align-self: start; }
-.student-detail .people-marks-body { padding: 16px; gap: 14px; }
-.student-detail .people-marks-form { gap: 16px; min-width: 0; }
-.student-detail .people-marks-form [data-slot="input"] { min-height: 38px; font-variant-numeric: tabular-nums; }
-.student-detail .people-marks-form [data-slot="field-error"] { color: var(--destructive); }
-@media (any-pointer: coarse) {
-  .student-detail .people-marks-form [data-slot="input"] { min-height: 44px; font-size: 1rem; }
-  .student-detail .people-marks-form button { min-height: 44px; }
-}
-@container workspace (max-width: 940px) {
-  .student-detail .people-marks-panel { grid-row: 1; }
-}
-.student-detail .people-result { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,.6fr); gap: 8px; }
-.student-detail .people-result > div { padding: 16px; border-radius: var(--radius); background: var(--muted); }
-.student-detail .people-result dd { font-size: clamp(1.375rem, 3vw, 1.75rem); letter-spacing: -.03em; margin-top: 6px; overflow-wrap: anywhere; }
-.student-detail .people-result small { white-space: nowrap; }
-.student-detail .people-score { margin-block: 4px; gap: 10px; color: var(--foreground); }
-.student-score-label { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; font-size: 12px; }
-.student-score-label span { color: var(--muted-foreground); }
-.student-detail .people-score [data-slot="progress"] { height: 5px; }
-.student-attendance { display: grid; gap: 12px; padding-block: 4px; }
-.student-attendance p { line-height: 1.65; }
 .console-header .student-notification-trigger {
   position: relative;
   flex: none;
@@ -170,15 +148,35 @@
 .student-test-table .class-roster-profile::after { content: ''; position: absolute; inset: 0; }
 .student-test-table .class-roster-grade { font-size: .875rem; }
 .student-test-table td:last-child svg { margin-inline: auto var(--roster-gutter); }
+.student-mobile-marks { display: none; }
+@container (max-width: 37rem) {
+  .student-workspace:not(.student-detail) .class-stat-reading { display: grid; grid-template-columns: auto 38px; align-items: center; }
+  .student-workspace:not(.student-detail) .class-stat-reading > :nth-child(2) { justify-self: center; }
+}
 @container (max-width: 34rem) {
+  .student-records .class-record-tabs { justify-content: space-between; gap: 8px; }
+  .student-records .class-record-tabs [data-slot="chip"],
+  .student-records .student-tab-tail,
+  .student-test-table thead,
+  .student-test-table [data-graded="true"] td:nth-child(4) {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
   .student-records .class-record-tools .people-search { flex: 1 1 100%; }
   .student-records .student-subject-filter { flex: 1; }
-  .student-test-table .class-roster-row,
-  .student-test-table thead tr { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
-  .student-test-table thead th:first-child,
+  .student-test-table .class-roster-row { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding-block: 12px; }
   .student-test-table .class-roster-row .class-roster-student { grid-column: 1; }
   .student-test-table .class-roster-grade { grid-column: 2; }
-  .student-test-table .class-roster-row { padding-block: 6px 10px; }
-  .student-test-table .class-roster-row td:nth-child(4) { text-align: end; }
+  .student-test-table .class-roster-login { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+  .student-test-table .student-mobile-marks { display: inline; }
+  .student-test-table .student-group { display: block; }
+  .student-test-table .student-group > span,
+  .student-test-table [data-graded="false"] .class-roster-grade,
+  .student-test-table td:nth-child(3),
   .student-test-table td:last-child { display: none; }
+}
+
+@container (max-width: 21rem) {
+  .student-test-table .student-mobile-marks { display: block; }
+  .student-test-table .student-mobile-marks > span { display: none; }
+  .student-test-table .class-roster-profile { align-items: flex-start; }
 }
