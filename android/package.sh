@@ -20,4 +20,9 @@ fi
 apksigner sign --ks "$keys/mobile.p12" --ks-pass "file:$keys/pass" --out "$out/app.apk" "$out/aligned.apk"
 apksigner verify --verbose "$out/app.apk"
 zipalign -c 4 "$out/app.apk"
+# WebView needs network state to report airplane mode before the first page loads.
+if ! aapt dump permissions "$out/app.apk" | grep -Fq "name='android.permission.ACCESS_NETWORK_STATE'"; then
+    echo "Missing ACCESS_NETWORK_STATE. Offline startup cannot detect airplane mode." >&2
+    exit 1
+fi
 cp "$out/app.apk" ChalkPost.apk
