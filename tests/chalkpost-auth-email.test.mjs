@@ -127,7 +127,7 @@ test('Gmail sends only after teacher eligibility and never falls back on failure
   assert.equal(calls.length, 1)
   assert.equal(calls[0][0].to, to)
   assert.ok(calls[0][0].text.includes(code))
-  assert.deepEqual(calls[0].slice(1), ['sender@gmail.com', 'abcdefghijklmnop', hookId])
+  assert.deepEqual(calls[0].slice(1), ['sender@gmail.com', 'abcdefghijklmnop', hookId, true])
   assert.equal((await deliverEmail(event('recovery'), hookId, gmailEnv, async () => Response.json([]), smtp)).status, 200)
   assert.equal(calls.length, 1)
   const failed = await deliverEmail(event('recovery'), hookId, gmailEnv, members, async () => { throw Error('secret smtp response') })

@@ -42,7 +42,7 @@ async function hasTeacherMembership(id: string, env: Env, fetcher: typeof fetch)
 }
 
 // Only call after validating the hook signature over the original body.
-export async function deliverEmail(event: HookEvent, hookId: string, env: Env, fetcher = fetch, sendSmtp?: (message: Message, user: string, password: string, hookId: string) => Promise<void>) {
+export async function deliverEmail(event: HookEvent, hookId: string, env: Env, fetcher = fetch, sendSmtp?: (message: Message, user: string, password: string, hookId: string, recovery: boolean) => Promise<void>) {
   const data = event?.email_data
   const id = event?.user?.id
   const action = data?.email_action_type
@@ -93,7 +93,7 @@ export async function deliverEmail(event: HookEvent, hookId: string, env: Env, f
       return hookError(500, 'Auth email delivery is not configured.')
     }
     try {
-      await sendSmtp(message, smtpUser, smtpPassword, hookId)
+      await sendSmtp(message, smtpUser, smtpPassword, hookId, action === 'recovery')
       return success()
     } catch { /* SMTP errors can contain recipients and credentials. */ }
     return hookError(503, 'Auth email delivery is temporarily unavailable.')
