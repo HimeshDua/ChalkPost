@@ -39,7 +39,7 @@ npm run dev
 
 ## Contributor skills
 
-[AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) describe the project conventions. The [bundled skills](.agents/skills) cover interface review, motion, typography, UI polish and shadcn components. [skills-lock.json](skills-lock.json) records their sources. Additional local skills such as Impeccable, mobile-responsive, mobile-native and pwa-review are optional development tools. Running ChalkPost requires none of them.
+[AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) describe the project conventions. The [bundled skills](.agents/skills) include [interface skills by Jakub Krehel](https://jakub.kr/skills) and shadcn. Run `npm run lint:ui` to check the frontend with Oxlint and the recommended Outtrue design-system rules. [skills-lock.json](skills-lock.json) records their sources. Additional local skills such as Impeccable, mobile-responsive, mobile-native and pwa-review are optional development tools. Running ChalkPost requires none of them.
 
 ## Frontend
 
@@ -64,6 +64,10 @@ Each feature keeps its Zod schemas in `validation.ts`. Class roster forms reuse 
 Keep authoritative permissions and data checks in Supabase. Browser validation gives earlier feedback and can be bypassed.
 
 Run `npm run typecheck` and the relevant files under `tests/` with `node --experimental-strip-types --test`. For form changes, check invalid input, keyboard focus, correction and successful submission on a phone-sized screen.
+
+## Teacher password recovery
+
+When teacher email recovery is enabled, teachers can request a single-use code from the sign-in screen and enter it in the app with a new password. Students still ask their teacher for a reset. See [email delivery and rollout](docs/teacher-password-recovery.md) before enabling recovery in a web or Android release.
 
 ## Use Supabase Free
 

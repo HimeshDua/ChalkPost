@@ -26,10 +26,13 @@ import type { Backend } from '../../data/backend'
 import { ChevronRight } from '../../components/icons'
 import { Brand, Notice } from '../../components/classroom'
 import { signInSchema } from './validation'
+import { TeacherPasswordRecovery } from './teacher-password-recovery'
 
 export function SignIn({ client }: { client: Backend | null }) {
   if (client) preconnect(import.meta.env.VITE_SUPABASE_URL, { crossOrigin: 'anonymous' })
 
+  const recoveryEnabled = import.meta.env.VITE_TEACHER_EMAIL_RECOVERY === 'true'
+  const [recovering, setRecovering] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
@@ -95,6 +98,13 @@ export function SignIn({ client }: { client: Backend | null }) {
           aria-labelledby="sign-in-heading"
         >
           <Card className="cp-auth-form">
+          {recovering && recoveryEnabled && client ? (
+            <TeacherPasswordRecovery client={client} onBack={() => {
+              setRecovering(false)
+              requestAnimationFrame(() => document.getElementById('login-email')?.focus())
+            }} />
+          ) : (
+          <>
             <CardHeader>
               <CardTitle className="dot-login">
                 <h1 id="sign-in-heading">{client ? 'Sign in' : 'Sign-in unavailable'}</h1>
@@ -212,8 +222,13 @@ export function SignIn({ client }: { client: Backend | null }) {
                     {busy ? 'Signing in…' : 'Sign in'}
                     {!busy && <ChevronRight data-icon="inline-end" />}
                   </Button>
+                  {recoveryEnabled && (
+                    <Button variant="link" type="button" disabled={busy} onClick={() => setRecovering(true)}>
+                      Forgot your teacher password?
+                    </Button>
+                  )}
                   <p>
-                    Need an account or a password reset? Ask your teacher.
+                    {recoveryEnabled ? 'Students, ask your teacher for an account or password reset.' : 'Need an account or a password reset? Ask your teacher.'}
                   </p>
                 </CardFooter>
               </>
@@ -222,6 +237,8 @@ export function SignIn({ client }: { client: Backend | null }) {
                 <Button onClick={() => window.location.reload()}>Reload</Button>
               </CardFooter>
             )}
+          </>
+          )}
           </Card>
         </section>
       </main>
