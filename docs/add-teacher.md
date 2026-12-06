@@ -1,12 +1,12 @@
 # Add a teacher
 
-Sign in to ChalkPost with a dedicated super admin account to open **Add teacher**. Enter the teacher’s name, verified email and a unique temporary password. Select the existing classes they should manage. One account works across all selected classes.
+Sign in to ChalkPost with a dedicated super admin account to open **Add teacher**. Enter the teacher’s name, verified email and a unique temporary password. You can choose a profile avatar or keep the default. Select the existing classes they should manage. Each class shows the same avatar used in the classroom workspace. One account works across all selected classes.
 
 Share the temporary password privately. The teacher can sign in immediately and choose their own password under **Profile → Change password**. This flow does not send an invitation or require an email provider. It does not change existing accounts or create new classes.
 
 ## Owner setup
 
-Apply the teacher provisioning migration, deploy the `create-teacher` Edge Function, then release the updated frontend. The function authenticates callers itself using Supabase Auth. Use the same gateway configuration as the existing `create-student` function. Keep server keys out of frontend build variables.
+Apply the teacher provisioning and teacher avatar migrations, deploy the `create-teacher` Edge Function, then release the updated frontend. The function authenticates callers itself using Supabase Auth. Use the same gateway configuration as the existing `create-student` function. Keep server keys out of frontend build variables.
 
 Create a separate confirmed password account in Supabase Authentication. Use a strong unique password and do not add this account to any class. Use a trusted server-side Supabase admin client to grant the role to its verified Auth user ID:
 

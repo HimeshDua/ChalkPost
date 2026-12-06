@@ -10,6 +10,7 @@ const headers = {
   'Cache-Control': 'no-store',
 }
 const auth = { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false }
+const teacherAvatars = new Set(['owl', 'fox', 'cat', 'frog', 'panda', 'axolotl', 'bunny', 'tiger', 'bear', 'penguin', 'koala', 'dot'])
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const errorResponse = (error: string, status: number) => Response.json({ error }, { status, headers })
 
@@ -19,6 +20,7 @@ type CreateTeacher = {
   password: string
   displayName: string
   classIds: string[]
+  avatarKey?: string
 }
 
 function parseBody(value: unknown): CreateTeacher | { action: 'classes' } {
@@ -38,13 +40,15 @@ function parseBody(value: unknown): CreateTeacher | { action: 'classes' } {
   if (problem) throw new PublicError(problem, 400)
   if (!('classIds' in value) || !Array.isArray(value.classIds) || value.classIds.length < 1 || value.classIds.length > 100)
     throw new PublicError('Choose between 1 and 100 classes.', 400)
+  if ('avatarKey' in value && (typeof value.avatarKey !== 'string' || !teacherAvatars.has(value.avatarKey)))
+    throw new PublicError('Choose one of the available avatars.', 400)
   const classIds: string[] = []
   for (const id of value.classIds) {
     if (typeof id !== 'string' || !uuid.test(id)) throw new PublicError('Choose valid classes.', 400)
     classIds.push(id.toLowerCase())
   }
   if (new Set(classIds).size !== classIds.length) throw new PublicError('Choose each class once.', 400)
-  return { action: 'create', email, password: value.password, displayName, classIds }
+  return { action: 'create', email, password: value.password, displayName, classIds, ...('avatarKey' in value && typeof value.avatarKey === 'string' ? { avatarKey: value.avatarKey } : {}) }
 }
 
 function apiKey(setName: string, name: string, legacy: string) {
@@ -81,10 +85,10 @@ Deno.serve(async (request: Request) => {
     if (!secret) return errorResponse('Teacher administration is unavailable.', 503)
     const admin = createClient(url, secret, { auth })
     if (body.action === 'classes') {
-      const classes: { id: string; name: string }[] = []
+      const classes: { id: string; name: string; avatar_key: string | null }[] = []
       // Page explicitly so PostgREST's row cap cannot silently hide classes.
       for (let offset = 0; ; offset += 100) {
-        const result = await admin.from('classes').select('id,name').order('id').range(offset, offset + 99)
+        const result = await admin.from('classes').select('id,name,avatar_key').order('id').range(offset, offset + 99)
         if (result.error) return errorResponse('Could not load classes. Try again.', 503)
         classes.push(...(result.data ?? []))
         if (!result.data || result.data.length < 100) break
@@ -96,7 +100,7 @@ Deno.serve(async (request: Request) => {
     if (selected.error) return errorResponse('Could not verify the selected classes. Try again.', 503)
     if (selected.data?.length !== body.classIds.length)
       return errorResponse('One or more selected classes no longer exists. Reload classes.', 400)
-    const readiness = await admin.rpc('teacher_provisioning_ready')
+    const readiness = await admin.rpc(body.avatarKey === undefined ? 'teacher_provisioning_ready' : 'teacher_provisioning_avatar_ready')
     if (readiness.error || readiness.data !== true)
       return errorResponse('Teacher provisioning is unavailable. Contact the app owner.', 503)
     const created = await admin.auth.admin.createUser({
@@ -104,7 +108,7 @@ Deno.serve(async (request: Request) => {
       password: body.password,
       email_confirm: true,
       app_metadata: {
-        chalkpost_teacher_provision: { actor_id: user.id, display_name: body.displayName, class_ids: body.classIds },
+        chalkpost_teacher_provision: { actor_id: user.id, display_name: body.displayName, class_ids: body.classIds, ...(body.avatarKey === undefined ? {} : { avatar_key: body.avatarKey }) },
       },
     })
     if (created.error) {

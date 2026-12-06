@@ -46,11 +46,13 @@ const levels = [
 
 export function PasswordFields({
   creating = false,
+  alwaysShowConfirmation = false,
   busy,
   errors,
   clear,
 }: {
   creating?: boolean
+  alwaysShowConfirmation?: boolean
   busy: boolean
   errors: FieldErrors
   clear: () => void
@@ -122,7 +124,7 @@ export function PasswordFields({
           )}
         </div>
       </Field>
-      {value ? (
+      {value || alwaysShowConfirmation ? (
         <div className="grid grid-rows-[1fr] motion-safe:transition-[grid-template-rows] motion-safe:duration-150 motion-safe:ease-out starting:grid-rows-[0fr]">
           <div className="min-h-0 overflow-clip [overflow-clip-margin:8px]">
             <Field>

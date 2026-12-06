@@ -35,3 +35,22 @@ test('class list accepts an empty list and rejects malformed server data', () =>
     assert.equal(teacherClassesSchema.safeParse(payload).success, false)
   }
 })
+
+test('teacher picture is optional and only existing profile pictures are accepted', () => {
+  assert.equal(teacherSchema.parse(input).avatarKey, undefined)
+  for (const avatarKey of ['owl', 'fox', 'dot']) {
+    assert.equal(teacherSchema.parse({ ...input, avatarKey }).avatarKey, avatarKey)
+  }
+  for (const avatarKey of ['', 'unknown', null]) {
+    assert.equal(teacherSchema.safeParse({ ...input, avatarKey }).success, false)
+  }
+})
+
+test('class list preserves saved emblems and supports older responses', () => {
+  const rows = [
+    { id: classId, name: 'Year 8', avatar_key: 'orbit' },
+    { id: classId, name: 'Year 9', avatar_key: null },
+    { id: classId, name: 'Year 10' },
+  ]
+  assert.deepEqual(teacherClassesSchema.parse({ classes: rows }).classes, rows)
+})
