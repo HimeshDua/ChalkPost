@@ -51,6 +51,20 @@ export type Database = {
     }
     Views: { test_summaries: { Row: TestSummary; Relationships: [] } }
     Functions: {
+      read_teacher_answer_key: {
+        Args: { p_test_id: string; p_questions: string[] }
+        Returns: { answers: string[]; provider: string }[]
+      }
+      write_teacher_answer_key: {
+        Args: {
+          p_test_id: string
+          p_questions: string[]
+          p_answers: string[]
+          p_provider: string
+          p_expected_answers: string[]
+        }
+        Returns: undefined
+      }
       get_or_create_subject: { Args: { p_name: string }; Returns: string }
       delete_subject_source: { Args: { p_source_id: string; p_version: number }; Returns: boolean }
       update_subject_source: {

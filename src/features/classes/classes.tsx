@@ -1,3 +1,4 @@
+import { Mascot } from '../../components/mascots'
 import { Tabs } from '@base-ui/react/tabs'
 import { ClassRosterTable } from './class-roster-table'
 import { ResultExport } from '../tests/result-export'
@@ -16,46 +17,23 @@ import type {
 } from '../../domain/classroom'
 import { ClassAvatar } from '../../components/class-avatar'
 import { ClassAvatarEditor } from './class-avatar-editor'
-import { Banner } from '@cloudflare/kumo/components/banner'
-import { LayerCard } from '@cloudflare/kumo/components/layer-card'
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight'
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check'
 import { ClipboardTextIcon } from '@phosphor-icons/react/dist/csr/ClipboardText'
 import { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock'
 import { FileMinusIcon } from '@phosphor-icons/react/dist/csr/FileMinus'
 import { SlidersHorizontalIcon } from '@phosphor-icons/react/dist/csr/SlidersHorizontal'
-import { InfoIcon } from '@phosphor-icons/react/dist/csr/Info'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
 import { UsersIcon } from '@phosphor-icons/react/dist/csr/Users'
 import { Menu } from '@base-ui/react/menu'
 import { classStudentCounts, rosterPage, type RosterFilter } from './roster'
 import { useClassStudentLogins } from './use-class-student-logins'
-import { Progress } from '../../components/ui/progress'
 import { AddStudent } from './add-student'
 
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
-import { Empty, Notice, PageHeader } from '../../components/classroom'
+import { Empty, Notice } from '../../components/classroom'
 import '../../styles/people.css'
-
-function ClassMetrics({ enrolled, tests, pending }: { enrolled: number; tests: number; pending: number }) {
-  return (
-    <dl className="class-card-metrics metric-strip" aria-label="Class activity">
-      <div>
-        <dt>Students</dt>
-        <dd>{enrolled}</dd>
-      </div>
-      <div>
-        <dt>Assigned tests</dt>
-        <dd>{tests}</dd>
-      </div>
-      <div>
-        <dt>To review</dt>
-        <dd data-pending={pending > 0}>{pending}</dd>
-      </div>
-    </dl>
-  )
-}
 
 const filterIcons = {
   all: UsersIcon,
@@ -108,75 +86,76 @@ function RosterFilters({ value, onChange }: { value: RosterFilter; onChange: (fi
 }
 
 export function Classes({ data }: { data: ClassroomData }) {
-  const students = data.memberships.filter(
-    (member) => member.role === 'student',
-  )
-  const studentCount = new Set(students.map((member) => member.user_id)).size
+  const avatars = new Map(data.profiles.map(profile => [profile.user_id, profile.avatar_key]))
+  const members = new Map<string, ClassroomData['memberships']>()
+  const students = new Set<string>()
+  for (const member of data.memberships) {
+    const batch = members.get(member.class_id)
+    if (batch) batch.push(member)
+    else members.set(member.class_id, [member])
+    if (member.role === 'student') students.add(member.user_id)
+  }
   return (
-    <div className="people-page">
-      <PageHeader
-        title="Classes"
-        description={`${data.classes.length} ${data.classes.length === 1 ? 'class' : 'classes'} · ${studentCount} ${studentCount === 1 ? 'student' : 'students'}`}
-      />
+    <div className="people-page class-directory">
+      <header className="directory-banner">
+        <div>
+          <h1>Classes</h1>
+          <p>{data.classes.length} {data.classes.length === 1 ? 'batch' : 'batches'} &middot; {students.size} {students.size === 1 ? 'student' : 'students'}</p>
+        </div>
+        <svg className="directory-books" viewBox="0 0 310 130" aria-hidden="true" focusable="false">
+          <g stroke="#a6d3bb" strokeWidth="1.3" fill="none" opacity=".65">
+            <circle cx="228" cy="22" r="15" /><path d="m208 29 40-14M36 38l6-9 6 9ZM276 57h9m-4.5-4.5v9" />
+          </g>
+          <g stroke="#24483f" strokeWidth="2" strokeLinejoin="round">
+            <path fill="#d5e4ba" d="M42 102h72v12H42z"/><path fill="#f5c781" d="M50 89h70v13H50z"/>
+            <path fill="#f4e8cd" d="M58 77h55v12H58z"/>
+            <rect x="128" y="46" width="20" height="68" rx="3" fill="#80b6ac"/>
+            <rect x="148" y="33" width="23" height="81" rx="3" fill="#f5ce92"/>
+            <rect x="171" y="51" width="15" height="63" rx="2" fill="#efdcb9"/>
+            <g transform="rotate(-16 216 113)">
+              <rect x="200" y="48" width="18" height="66" rx="2" fill="#cc927e"/>
+              <path d="M202 59h14m-14 5h14"/>
+            </g>
+            <path d="M131 58h14m6-13h17m-17 5h17m-17 52h17"/>
+          </g>
+          <path d="M22 115h257" stroke="#a6d3bb" strokeWidth="2" strokeLinecap="round"/>
+        </svg>
+      </header>
       {data.classes.length ? (
-        <section aria-label="Your classes" className="class-directory">
-          {studentCount === 0 && (
-            <Banner
-              icon={<InfoIcon size={20} aria-hidden="true" />}
-              description="Choose a class, then select Add student to start your roster."
-            />
-          )}
-          <ul className="class-card-grid">
-            {data.classes.map((group) => {
-              const enrolled = students.filter(
-                (member) => member.class_id === group.id,
-              ).length
-              const tests = data.tests.filter(
-                (test) => test.class_id === group.id && test.published_at,
-              )
-              const pending = tests.reduce((n, test) => n + test.pending_count, 0)
-              const assigned = tests.reduce((n, test) => n + test.assignment_count, 0)
-              const reviewed = tests.reduce((n, test) => n + test.reviewed_count, 0)
-              return (
-                <li key={group.id}>
-                  <LayerCard
-                    className="class-card"
-                    render={<a href={'#/classes/' + group.id} />}
-                  >
-                    <h2>
-                      <ClassAvatar classId={group.id} avatarKey={group.avatar_key} />
-                      <span className="class-card-name">{group.name}</span>
-                      <CaretRightIcon size={16} weight="bold" aria-hidden="true" />
-                    </h2>
-                    <ClassMetrics enrolled={enrolled} tests={tests.length} pending={pending} />
-                    {assigned > 0 && (
-                      <div className="class-review-progress">
-                        <div>
-                          <span>Approved or marked absent</span>
-                          <strong>{reviewed} / {assigned}</strong>
-                        </div>
-                        <Progress
-                          aria-label={group.name + ' assignments approved or marked absent'}
-                          value={(100 * reviewed) / assigned}
-                        />
-                      </div>
-                    )}
-                  </LayerCard>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-      ) : (
-        <Empty
-          title="No classes yet"
-          description="Your classes will appear here once they are set up."
-        />
-      )}
+        <ul className="class-card-grid" aria-label="Your classes">
+          {data.classes.map(group => {
+            const roster = members.get(group.id) ?? []
+            const teachers = roster.filter(member => member.role === 'teacher')
+            const enrolled = roster.filter(member => member.role === 'student')
+            return (
+              <li key={group.id}>
+                <a className="directory-class" href={'#/classes/' + group.id}>
+                  <div className="directory-identity">
+                    <ClassAvatar classId={group.id} avatarKey={group.avatar_key} />
+                    <h2>{group.name}</h2>
+                    <CaretRightIcon size={16} aria-hidden />
+                  </div>
+                  <div className="directory-teachers">
+                    <div className="directory-faces" aria-hidden="true">
+                      {teachers.slice(0, 2).map(t => <Mascot key={t.user_id} variant={avatars.get(t.user_id)} size={24} />)}
+                    </div>
+                    <span>{teachers.length > 0 && <span className="sr-only">{teachers.length === 1 ? 'Teacher' : 'Teachers'} </span>}{teachers.length ? teachers.map(t => t.display_name).join(', ') : 'No teacher assigned'}</span>
+                  </div>
+                  <div className="directory-roster">
+                    <span>{enrolled.length} {enrolled.length === 1 ? 'student' : 'students'}</span>
+                    <div className="directory-faces" aria-hidden="true">
+                      {enrolled.slice(0, 4).map(m => <Mascot key={m.user_id} variant={avatars.get(m.user_id)} size={26} />)}
+                    </div>
+                  </div>
+                </a>
+              </li>
+            )
+          })}
+        </ul>
+      ) : <Empty title="No classes yet" description="Your classes will appear here once they are set up." />}
     </div>
   )
 }
-
 
 function RosterEmpty({ search = '', filter = 'all', onClear, action }: {
   search?: string

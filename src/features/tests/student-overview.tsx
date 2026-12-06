@@ -1,17 +1,28 @@
-import { SubjectLabel } from '../../components/subject-icon'
-import { DisclosureCaret } from '../../components/disclosure-caret'
-import { useState } from 'react'
+import { Popover } from '@base-ui/react/popover'
+import { InfoIcon } from '@phosphor-icons/react/dist/csr/Info'
+import { useEffect, useRef, useState } from 'react'
+import { Tabs } from '@base-ui/react/tabs'
+import { ChecksIcon } from '@phosphor-icons/react/dist/csr/Checks'
 import { BellIcon } from '@phosphor-icons/react/dist/csr/Bell'
-import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check'
+import { EnvelopeOpenIcon } from '@phosphor-icons/react/dist/csr/EnvelopeOpen'
+import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle'
+import { SubjectIcon } from '../../components/subject-icon'
+import { Close } from '../../components/icons'
 import { Button } from '../../components/ui/button'
-import { Card } from '../../components/ui/card'
 import { Chip } from '../../components/ui/chip'
-import { dateLabel, gradeResult } from '../../domain/classroom'
-import { StudentCharts } from '../classes/student-charts'
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+} from '../../components/ui/sheet'
+import { notificationDays, type studentDashboard } from './student-dashboard'
 import { studentTestPath } from './test-link'
-import type { studentDashboard } from './student-dashboard'
 
 type Dashboard = ReturnType<typeof studentDashboard>
+
+const notificationTime = new Intl.DateTimeFormat('en-PK', { hour: 'numeric', minute: '2-digit' })
 
 function readNotificationIds(key: string): string[] {
   try {
@@ -27,65 +38,166 @@ export function StudentNotifications({ notifications, studentId }: {
   studentId: string
 }) {
   const key = 'chalkpost-notifications:' + studentId
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (!open) return
+    const close = () => setOpen(false)
+    window.addEventListener('hashchange', close)
+    return () => window.removeEventListener('hashchange', close)
+  }, [open])
   const [readIds, setReadIds] = useState(() => readNotificationIds(key))
-  const [expanded, setExpanded] = useState(false)
   const read = new Set(readIds)
   const unread = notifications.filter(item => !read.has(item.id)).length
-  const rows = expanded ? notifications : notifications.slice(0, 5)
+  const unreadLabel = `${unread} unread`
+  const countLabel = unread > 99 ? '99+' : String(unread)
+
   function markRead(ids: string[]) {
-    const next = notifications.filter(item => read.has(item.id) || ids.includes(item.id)).map(item => item.id)
+    const next = [...new Set([...readIds, ...ids])]
     setReadIds(next)
     try { localStorage.setItem(key, JSON.stringify(next)) } catch { /* Read state still works for this visit. */ }
   }
+
   return (
-    <Card className="people-panel student-notifications" role="region" aria-labelledby="student-notifications-heading">
-      <header className="student-section-heading">
-        <h2 id="student-notifications-heading"><BellIcon aria-hidden />Notifications <Chip label={String(unread)} /></h2>
-        {unread > 0 && <Button variant="ghost" onClick={() => markRead(notifications.map(item => item.id))}>Mark all read</Button>}
-      </header>
-      {notifications.length ? <ul className="student-notification-list">
-        {rows.map(item => <li key={item.id} data-unread={!read.has(item.id)}>
-          <a href={'#' + studentTestPath(item.testId)} onClick={() => markRead([item.id])}>
-            <span><strong>{item.title}</strong>{!read.has(item.id) && <span className="sr-only">, unread</span>}<span>{item.detail}</span></span>
-            <time dateTime={item.date}>{dateLabel(item.date)}</time>
-          </a>
-          {!read.has(item.id) && <Button variant="ghost" size="icon" aria-label={'Mark read: ' + item.title + ', ' + item.detail} onClick={() => markRead([item.id])}><CheckIcon aria-hidden /></Button>}
-        </li>)}
-      </ul> : <p className="student-section-empty">Assignments and approved marks will appear here.</p>}
-      {notifications.length > 5 && (
-        <div className="student-section-footer">
-          <Button variant="ghost" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-            {expanded ? 'Show fewer notifications' : `Show all ${notifications.length} notifications`}
-            <DisclosureCaret />
-          </Button>
-        </div>
-      )}
-      <p className="student-notification-note">Read status is saved on this device.</p>
-    </Card>
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger
+        render={<Button variant="ghost" size="icon" className="student-notification-trigger" />}
+        aria-label={`Notifications, ${unreadLabel}`}
+        title={`Notifications, ${unreadLabel}`}
+      >
+        <BellIcon aria-hidden="true" />
+        {unread > 0 && (
+          <span className="student-notification-count" aria-hidden="true">
+            {countLabel}
+          </span>
+        )}
+      </SheetTrigger>
+      <SheetContent side="right" className="student-notification-sheet motion-reduce:transition-none" showCloseButton={false}>
+        <header className="student-notification-header">
+          <div className="student-notification-heading">
+            <SheetTitle>Notifications</SheetTitle>
+            <Popover.Root>
+              <Popover.Trigger render={<Button variant="ghost" size="icon" />} aria-label="About test notifications">
+                <InfoIcon size={16} aria-hidden="true" />
+              </Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Positioner sideOffset={4} collisionPadding={12} className="z-50">
+                  <Popover.Popup className="student-notification-help">
+                    <Popover.Title className="font-semibold">About notifications</Popover.Title>
+                    <Popover.Description>Opening a test from this list marks its notification as read. Read status is saved on this device.</Popover.Description>
+                  </Popover.Popup>
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
+          </div>
+          <SheetClose render={<Button variant="ghost" size="icon" />} aria-label="Close notifications">
+            <Close size={16} aria-hidden="true" />
+          </SheetClose>
+        </header>
+        <NotificationInbox notifications={notifications} read={read} unread={unread} markRead={markRead}
+          onOpenTest={() => setOpen(false)} />
+      </SheetContent>
+    </Sheet>
   )
 }
 
-export function StudentOverview({ dashboard, studentId }: { dashboard: Dashboard; studentId: string }) {
-  const scores = dashboard.record?.scores ?? []
-  const recent = [...scores].sort((a, b) => Date.parse(b.assignment.approved_at ?? b.date) - Date.parse(a.assignment.approved_at ?? a.date)).slice(0, 3)
+function NotificationInbox({ notifications, read, unread, markRead, onOpenTest }: {
+  notifications: Dashboard['notifications']
+  read: ReadonlySet<string>
+  unread: number
+  markRead: (ids: string[]) => void
+  onOpenTest: () => void
+}) {
+  const [view, setView] = useState<'all' | 'unread'>('all')
+  const allTab = useRef<HTMLButtonElement>(null)
+  const unreadTab = useRef<HTMLButtonElement>(null)
+  const days = notificationDays(notifications, view === 'unread' ? read : undefined)
+
+  if (!notifications.length) return (
+    <div className="student-notification-empty">
+      <BellIcon size={28} aria-hidden="true" />
+      <strong>No notifications yet</strong>
+      <p>New tests and approved marks will appear here.</p>
+    </div>
+  )
+
   return (
-    <>
-      <div className="student-overview-grid">
-        <Card className="people-panel" role="region" aria-labelledby="recent-results-heading">
-          <header className="student-section-heading"><h2 id="recent-results-heading">Recent results</h2><a href="#/my-progress">My progress</a></header>
-          {recent.length ? <ul className="student-recent-results">
-            {recent.map(row => {
-              const result = gradeResult(row.marks, row.maximum)
-              return <li key={row.id}><a href={row.href}>
-                <span><strong>{row.title}</strong><small><SubjectLabel subject={row.subject} /> · {row.marks} / {row.maximum} marks</small></span>
-                <span><strong>{result.percentage}%</strong><small>Grade {result.grade}</small></span>
-              </a></li>
-            })}
-          </ul> : <p className="student-section-empty">Your results will appear after your teacher approves your marks.</p>}
-        </Card>
-        <StudentNotifications key={studentId} notifications={dashboard.notifications} studentId={studentId} />
+    <Tabs.Root className="student-inbox" value={view} onValueChange={next => {
+      if (next === 'all' || next === 'unread') setView(next)
+    }}>
+      <div className="student-notification-toolbar">
+        <Tabs.List className="class-record-tabs" aria-label="Filter notifications">
+          <Tabs.Tab value="all" ref={allTab}>All</Tabs.Tab>
+          <Tabs.Tab value="unread" ref={unreadTab}>
+            Unread <Chip label={String(unread)} />
+          </Tabs.Tab>
+        </Tabs.List>
+        {unread > 0 && (
+          <Button variant="ghost" size="sm" onClick={() => {
+            (view === 'all' ? allTab : unreadTab).current?.focus()
+            markRead(notifications.map(item => item.id))
+          }}>
+            <ChecksIcon aria-hidden="true" /> Mark all read
+          </Button>
+        )}
       </div>
-      {scores.length > 0 ? <section className="student-record student-dashboard-chart" aria-label="Subject averages and progress"><StudentCharts scores={scores} /></section> : <p className="student-progress-empty">Subject averages and progress charts will appear after your first approved result.</p>}
-    </>
+      <span role="status" className="sr-only">{unread} unread notifications</span>
+      <Tabs.Panel key={view} value={view} className="student-notification-scroll">
+        {days.length === 0 && (
+          <div className="student-notification-empty">
+            <CheckCircleIcon size={28} aria-hidden="true" />
+            <strong>You're all caught up</strong>
+            <Button variant="outline" size="sm" onClick={() => { setView('all'); allTab.current?.focus() }}>View all notifications</Button>
+          </div>
+        )}
+        {days.map(([day, items]) => (
+          <section key={day} className="student-notification-day">
+            <h3>{day}</h3>
+            <ul className="student-notification-list">
+              {items.map(item => {
+                const isUnread = !read.has(item.id)
+                return (
+                  <li key={item.id} data-unread={isUnread}>
+                    <a href={'#' + studentTestPath(item.testId)}
+                      onClick={event => {
+                        if (isUnread) markRead([item.id])
+                        if (!event.ctrlKey && !event.metaKey && !event.shiftKey) onOpenTest()
+                      }}>
+                      <SubjectIcon subject={item.subject} size={28} className="shrink-0" />
+                      <span className="student-notification-copy">
+                        {isUnread && <span className="sr-only">Unread</span>}
+                        <strong>{item.testTitle}</strong>
+                        <span className="student-notification-meta">
+                          <span className="sr-only">{item.subject}. </span>
+                          {item.kind === 'approved'
+                            ? <Chip tone="success" label={`Approved · ${item.marks} / ${item.maximum}`} />
+                            : <Chip tone="info" label="Assigned" />}
+                          <time dateTime={item.date}>{notificationTime.format(new Date(item.date))}</time>
+                        </span>
+                      </span>
+                    </a>
+                    {isUnread && (
+                      <Button variant="ghost" size="icon"
+                        aria-label={`Mark ${item.testTitle} as read (${item.title})`}
+                        title="Mark as read"
+                        onClick={event => {
+                          const row = event.currentTarget.closest('li')
+                          const target = view === 'all' ? row?.querySelector('a')
+                            : row?.nextElementSibling?.querySelector('a')
+                              ?? row?.closest('section')?.nextElementSibling?.querySelector('a')
+                              ?? unreadTab.current
+                          target?.focus()
+                          markRead([item.id])
+                        }}>
+                        <EnvelopeOpenIcon aria-hidden="true" />
+                      </Button>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        ))}
+      </Tabs.Panel>
+    </Tabs.Root>
   )
 }

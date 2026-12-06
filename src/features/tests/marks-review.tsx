@@ -1,5 +1,6 @@
+import { WorkspaceHeading } from '../../components/workspace-heading'
 import { Tabs } from '@base-ui/react/tabs'
-import { Chip } from '../../components/ui/chip'
+import { Chip, GradeChip } from '../../components/ui/chip'
 import { SubjectLabel } from '../../components/subject-icon'
 import { Mascot } from '../../components/mascots'
 import { BulkMarks } from './bulk-marks'
@@ -45,6 +46,7 @@ import type {
 } from '../../domain/classroom'
 import { marksValidator } from './validation'
 import './teacher.css'
+import './marks-review-rows.css'
 import {
   approveMarks,
   setAssignmentAbsence,
@@ -167,7 +169,7 @@ function ReviewRow({
   // Keep edits and pending saves attached to the submission while filters hide it.
   if (!visible) return null
   const identity = (
-    <div className="flex min-w-0 items-center gap-3 [&>svg]:shrink-0">
+    <div className="tc-row-identity flex min-w-0 items-center gap-3 [&>svg]:shrink-0">
       <Mascot variant={avatar} size={32} />
       <div className="grid min-w-0 justify-items-start gap-1 wrap-anywhere">
         <strong className="text-sm font-semibold">{name}</strong>
@@ -182,7 +184,7 @@ function ReviewRow({
     </div>
   )
   return (
-    <TableRow className="tc-review-row">
+    <TableRow className="tc-review-row" data-result={approved !== null ? 'approved' : absent ? 'absent' : 'pending'}>
       <TableHead scope="row" className="tc-name">
         {student?.role === 'student' ? (
           <a
@@ -199,10 +201,8 @@ function ReviewRow({
       <TableCell className="tc-review-action-cell">
         {approved !== null ? (
           <div className="tc-approved-score">
-            <strong>
-              {approved} / {test.max_marks}
-            </strong>
-            <small>Grade {gradeResult(approved, test.max_marks).grade}</small>
+            <strong>{approved} / {test.max_marks}</strong>
+            <span><span className="sr-only">Grade </span><GradeChip grade={gradeResult(approved, test.max_marks).grade} /></span>
           </div>
         ) : absent ? (
           <Button
@@ -211,6 +211,7 @@ function ReviewRow({
             disabled={busy !== null}
             onClick={changeAbsence}
             aria-label={`Undo absence for ${name}`}
+            className="tc-restore-absence"
           >
             <ArrowCounterClockwiseIcon aria-hidden />
             {busy === 'absence' ? 'Restoring…' : 'Undo absence'}
@@ -251,12 +252,12 @@ function ReviewRow({
             </Field>
             <Tooltip>
               <TooltipTrigger
-                type="submit" render={<Button size="sm" variant={marks.trim() ? 'default' : 'outline'} />}
+                type="submit" className="tc-row-save" render={<Button size="sm" variant={marks.trim() ? 'default' : 'outline'} />}
                 disabled={busy !== null}
                 aria-label={assignment.submitted_marks === null ? `Save marks for ${name}` : `Approve marks for ${name}`}
               >
                 {busy === 'marks' ? <CircleNotchIcon className="motion-safe:animate-spin" aria-hidden /> : <CheckIcon aria-hidden />}
-                {assignment.submitted_marks === null ? <span className="sr-only">Save</span> : 'Approve'}
+                <span className={assignment.submitted_marks === null ? 'tc-row-save-label sr-only' : undefined}>{busy === 'marks' ? 'Saving\u2026' : assignment.submitted_marks === null ? 'Save' : 'Approve'}</span>
               </TooltipTrigger>
               <TooltipContent>{assignment.submitted_marks === null ? 'Save marks' : 'Approve marks'}</TooltipContent>
             </Tooltip>
@@ -295,7 +296,9 @@ export function MarksReview({
   const [pendingOnly, setPendingOnly] = useState(false)
   const [search, setSearch] = useState('')
   const [conflict, setConflict] = useState('')
+  const [actionSlot, setActionSlot] = useState<HTMLDivElement | null>(null)
   const [bulk, setBulk] = useState(false)
+  const [reviewTab, setReviewTab] = useState('marks')
   const [openedKey, setOpenedKey] = useState(false)
   function closeBulk() {
     setBulk(false)
@@ -337,23 +340,25 @@ export function MarksReview({
       <header className="page-heading">
         <div className="heading-row">
           <div className="min-w-0">
-            <h1 className="tc-review-title">{test.title}</h1>
+            <WorkspaceHeading className="tc-review-title" title={test.title} />
             <div className="tc-review-details">
-              <span className="tc-review-subject"><SubjectLabel subject={test.subject} /></span>
-              {className && <span>{className}</span>}
+              <div className="tc-review-identity"><span className="tc-review-subject"><SubjectLabel subject={test.subject} /></span>
+              {className && <span className="tc-review-class">{className}</span>}</div>
+              <div className="tc-review-facts">
               {test.published_at && (
                 <time dateTime={test.published_at}>Assigned {dateLabel(test.published_at)}</time>
               )}
-              <span>{test.max_marks} marks</span>
+              <span>{test.max_marks} marks</span></div>
             </div>
           </div>
           <div className="tc-test-actions">
-            <StudentLink testId={test.id} />
-            <ResultExport compact data={data} tests={[test]} title={test.title} />
+            <StudentLink test={test} />
+            {reviewTab === 'marks' && <ResultExport data={data} tests={[test]} title={test.title} />}
           </div>
         </div>
       </header>
-      <Tabs.Root defaultValue="marks" className="tc-review-layout" onValueChange={value => {
+      <Tabs.Root value={reviewTab} className="tc-review-layout" onValueChange={value => {
+        setReviewTab(value)
         if (value === 'answers') setOpenedKey(true)
       }}>
         <Tabs.List aria-label="Test details" className="class-record-tabs">
@@ -391,9 +396,12 @@ export function MarksReview({
                     )}
                     <span role="status" className="sr-only">{visible.size} of {all.length} students</span>
                     {complete && visible.size > 0 && <Dot pose="cheer" compact />}
-                    {all.some(item => item.approved_marks === null && !item.absent_at) && (
-                      <Button id="bulk-trigger" className="tc-bulk-trigger" type="button" variant="outline" onClick={() => setBulk(true)}>Bulk entry</Button>
-                    )}
+                    <div className="tc-mark-actions">
+                      <div className="contents" ref={setActionSlot} />
+                      {all.some(item => item.approved_marks === null && !item.absent_at) && (
+                        <Button id="bulk-trigger" type="button" onClick={() => setBulk(true)}>Bulk entry</Button>
+                      )}
+                    </div>
                   </div>
                 )}
                 <Table hidden={bulk || !visible.size} aria-labelledby="marks-heading">
@@ -448,14 +456,14 @@ export function MarksReview({
               </div>
             </Card>
           </section>
-          <GroupMarks key={test.id} client={client} test={test} assignments={all} avatars={avatars} roster={roster} refresh={refresh} />
+          <GroupMarks actionSlot={actionSlot} key={test.id} client={client} test={test} assignments={all} avatars={avatars} roster={roster} refresh={refresh} />
         </Tabs.Panel>
         <Tabs.Panel value="questions" keepMounted className="tc-review-paper">
-          <QuestionPaper test={test} headingId="review-questions-heading" showAssignedDate={false} formatChoices />
+          <QuestionPaper test={test} headingId="review-questions-heading" />
         </Tabs.Panel>
         {test.questions.length > 0 && (
           <Tabs.Panel value="answers" keepMounted className="min-w-0">
-            {openedKey && <AnswerKey key={test.id} client={client} questions={test.questions.map(q => q.text)} />}
+            {openedKey && <AnswerKey key={test.id + JSON.stringify(test.questions)} testId={test.id} client={client} questions={test.questions.map(q => q.text)} />}
           </Tabs.Panel>
         )}
       </Tabs.Root>

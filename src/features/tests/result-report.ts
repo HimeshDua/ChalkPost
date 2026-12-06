@@ -80,8 +80,11 @@ function csvCell(value: string | number | null) {
   return '"' + safe.replaceAll('"', '""') + '"'
 }
 
+export function csvDocument(rows: (string | number | null)[][]) {
+  return '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n')
+}
+
 export function resultsCsv(rows: ResultRow[]) {
   const header = ['Student', 'Student ID', 'Test', 'Subject', 'Status', 'Approved marks', 'Maximum marks', 'Percentage', 'Grade']
-  return '\uFEFF' + [header, ...rows.map(row => [row.student, row.studentId, row.test, row.subject, row.status, row.marks, row.maximum, row.percentage, row.grade])]
-    .map(row => row.map(csvCell).join(',')).join('\r\n')
+  return csvDocument([header, ...rows.map(row => [row.student, row.studentId, row.test, row.subject, row.status, row.marks, row.maximum, row.percentage, row.grade])])
 }

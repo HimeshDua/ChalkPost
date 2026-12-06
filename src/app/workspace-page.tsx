@@ -1,5 +1,6 @@
 import { TeacherTests } from '../features/tests/teacher-tests'
 import { StudentTest, StudentTests } from '../features/tests/student-tests'
+import type { studentDashboard } from '../features/tests/student-dashboard'
 import { lazy, Suspense } from 'react'
 import { WorkspaceSkeleton } from './workspace-skeleton'
 import { Button } from '../components/ui/button'
@@ -39,6 +40,7 @@ export function WorkspacePage(props: Parameters<typeof RouteContent>[0]) {
 function RouteContent({
   client,
   data,
+  dashboard,
   route,
   teacher,
   offline = false,
@@ -47,6 +49,7 @@ function RouteContent({
 }: {
   client: Backend
   data: ClassroomData
+  dashboard: ReturnType<typeof studentDashboard> | null
   route: string
   teacher: boolean
   offline?: boolean
@@ -89,7 +92,7 @@ function RouteContent({
       )}</TestDetail>
     }
   } else {
-    if (route === '/my-tests') return <StudentTests data={data} studentId={userId} />
+    if (route === '/my-tests' && dashboard) return <StudentTests assigned={dashboard.assigned} />
     const test = data.tests.find(item => studentTestPath(item.id) === route)
     const assignment = data.assignments.find(
       item => item.student_id === userId && item.test_id === test?.id,

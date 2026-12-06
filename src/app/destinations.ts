@@ -4,6 +4,12 @@ import type { ClassroomData } from '../domain/classroom'
 
 export type Destination = { label: string; href: string; context: string }
 
+export function studentReviewRedirect(path: string, scoped: ClassroomData | null, teacher: boolean) {
+  if (teacher || !path.endsWith('/review')) return null
+  const assigned = scoped?.tests.find(test => teacherTestPath(test.id, true) === path)
+  return assigned ? studentTestPath(assigned.id) : null
+}
+
 export function destinations(data: ClassroomData | null, teacher: boolean): Destination[] {
   const pages = [{ label: 'Profile', href: '/profile', context: 'Account' }]
   if (!data?.classes.length) return pages

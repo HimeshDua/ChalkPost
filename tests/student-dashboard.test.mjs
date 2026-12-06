@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { studentDashboard } from '../src/features/tests/student-dashboard.ts'
+import { notificationDays, studentDashboard } from '../src/features/tests/student-dashboard.ts'
 
 const fixture = {
   classes: [{ id: 'class', name: 'Class' }],
@@ -30,8 +30,23 @@ test('dashboard only includes published tests assigned to the student in their c
 test('approval notifications include zero marks and sort above earlier assignments', () => {
   const { notifications } = studentDashboard(fixture, 'student')
   assert.equal(notifications.length, 4)
+  assert.ok(notifications.every(item => item.subject === 'Math'))
   assert.equal(notifications[0].title, 'Marks approved')
+  assert.equal(notifications[0].kind, 'approved')
+  assert.equal(notifications[0].testTitle, 'approved')
+  assert.equal(notifications[0].marks, 0)
+  assert.equal(notifications[0].maximum, 20)
+  assert.ok(notifications.slice(1).every(item => item.kind === 'assigned' && item.testTitle === item.testId))
   assert.equal(notifications[0].detail, 'approved · 0 / 20 marks')
   assert.equal(notifications.filter(item => item.title === 'New test assigned').length, 3)
   assert.equal(notifications.some(item => item.id.startsWith('approved:absent:')), false)
+})
+
+test('notification days preserve newest-first order and omit empty days in Unread', () => {
+  const { notifications } = studentDashboard(fixture, 'student')
+  const days = notificationDays(notifications)
+  assert.deepEqual(days.map(([, items]) => items.length), [1, 3])
+  assert.deepEqual(days.flatMap(([, items]) => items), notifications)
+  assert.deepEqual(notificationDays(notifications, new Set([notifications[0].id])), days.slice(1))
+  assert.deepEqual(notificationDays(notifications, new Set(notifications.map(item => item.id))), [])
 })

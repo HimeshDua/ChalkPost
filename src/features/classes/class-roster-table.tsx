@@ -3,7 +3,7 @@ import { DotsThreeIcon } from '@phosphor-icons/react/dist/csr/DotsThree'
 import { KeyIcon } from '@phosphor-icons/react/dist/csr/Key'
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple'
 import { useRef, useState } from 'react'
-import { Chip } from '../../components/ui/chip'
+import { Chip, GradeChip } from '../../components/ui/chip'
 import { Mascot } from '../../components/mascots'
 import { Button } from '../../components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/tooltip'
@@ -88,8 +88,8 @@ function StudentRow({
             <TooltipContent>View student profile</TooltipContent>
           </Tooltip>
         </th>
-        <td role="cell" className="class-roster-grade" data-grade={overall?.grade[0]}>
-          <Chip label={overall ? `${overall.grade} \u00b7 ${overall.percentage}%` : 'Ungraded'} />
+        <td role="cell" className="class-roster-grade">
+          {overall ? <GradeChip grade={overall.grade} label={`${overall.grade} \u00b7 ${overall.percentage}%`} /> : <Chip label="Ungraded" />}
         </td>
         <td role="cell" className="class-roster-count">{counts?.assigned ?? 0}<span className="roster-count-label" aria-hidden="true"> assigned</span></td>
         <td role="cell" className="class-roster-count" data-pending={pending > 0}>{pending}<span className="roster-count-label" aria-hidden="true"> to review</span></td>
@@ -136,6 +136,7 @@ function StudentRow({
               classId={classId}
               studentId={member.user_id}
               studentName={studentName}
+              loginEmail={login?.username}
               mode={mode}
               busy={busy}
               setBusy={setBusy}

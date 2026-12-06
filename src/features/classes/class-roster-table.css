@@ -86,18 +86,6 @@
   text-align: start;
 }
 
-.class-roster-grade[data-grade="A"] { --grade-fill: var(--grade-a); }
-.class-roster-grade[data-grade="B"] { --grade-fill: var(--grade-b); }
-.class-roster-grade[data-grade="C"] { --grade-fill: var(--grade-c); }
-.class-roster-grade[data-grade="D"] { --grade-fill: var(--grade-d); }
-.class-roster-grade[data-grade="U"] { --grade-fill: var(--grade-u); }
-
-.class-roster-grade[data-grade] [data-slot="chip"] {
-  color: var(--foreground);
-  background: var(--grade-fill);
-  border-color: color-mix(in oklab, var(--grade-fill), var(--foreground) 14%);
-}
-
 .class-roster-login {
   color: var(--muted-foreground);
   font-size: 0.8125rem;

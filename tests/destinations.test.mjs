@@ -1,7 +1,7 @@
 import { workspaceData } from '../src/app/workspace-data.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { breadcrumbParents, destinations } from '../src/app/destinations.ts'
+import { breadcrumbParents, destinations, studentReviewRedirect } from '../src/app/destinations.ts'
 
 const data = {
   profiles: [],
@@ -45,6 +45,16 @@ test('teacher search separates roster, review and draft destinations by teaching
 })
 test('student search only includes their own published assignments', () => {
   assert.deepEqual(links('student', false), ['/my-tests', '/my-progress', '/profile', '/my-tests/one'])
+})
+test('after sign-in a review URL opens only the assigned student view', () => {
+  const path = '/tests/one/review'
+  const student = workspaceData(data, 'student', false)
+  assert.equal(studentReviewRedirect(path, null, false), null)
+  assert.equal(studentReviewRedirect(path, student, false), '/my-tests/one')
+  assert.equal(studentReviewRedirect(path, workspaceData(data, 'teacher', true), true), null)
+  for (const other of ['/my-tests/one', '/tests/one/edit', '/tests/two/review', '/tests/three/review', '/tests/four/review']) {
+    assert.equal(studentReviewRedirect(other, student, false), null)
+  }
 })
 test('loading and unassigned accounts have no classroom shortcuts', () => {
   assert.deepEqual(links('unknown', false), ['/profile'])

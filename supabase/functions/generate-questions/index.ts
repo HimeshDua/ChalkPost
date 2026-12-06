@@ -113,7 +113,7 @@ Deno.serve(async (request: Request) => {
       if (quota.error) return fail('Could not check AI usage.', 503)
       if (quota.data !== true) return fail('AI request limit reached. Try again later.', 429)
       const raw = await requestJson(input, apiKey, model, {
-        user: JSON.stringify({ questions: input.questions }), maxTokens: 2048,
+        user: JSON.stringify({ questions: input.questions, priorAnswers: input.priorAnswers }), maxTokens: 2048,
       }, answerInstruction, answerSchema)
       return Response.json({ answers: readAnswers(raw, input.questions.length) }, { headers })
     }

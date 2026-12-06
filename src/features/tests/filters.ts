@@ -29,3 +29,15 @@ export function matchesAssignment(item: Assignment, view: StudentView) {
   const labels = { open: 'Awaiting marks', pending: 'Pending review', results: 'Approved' }
   return marksStatus(item) === labels[view]
 }
+
+export function filterStudentTests<T extends {
+  test: Pick<TestSummary, 'title' | 'subject'>
+  assignment: Pick<Assignment, 'group_label'>
+}>(rows: T[], subject: string, search: string) {
+  const query = search.trim().toLowerCase()
+  if (!subject && !query) return rows
+  return rows.filter(({ test, assignment }) =>
+    (!subject || test.subject === subject) &&
+    [test.title, test.subject, assignment.group_label].some(text => text?.toLowerCase().includes(query)),
+  )
+}

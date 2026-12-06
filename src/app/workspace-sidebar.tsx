@@ -93,7 +93,7 @@ export function WorkspaceSidebar({ home, route, teacher, hasAccess, loading, cla
                     <Collapsible.Trigger render={<SidebarMenuAction className="classes-toggle" aria-label="Show or hide class rosters" />}>
                       <DisclosureCaret branch />
                     </Collapsible.Trigger>
-                    <Collapsible.Panel>
+                    <Collapsible.Panel className="disclosure-panel">
                       <SidebarMenuSub>
                         {classes.map(group => {
                           const href = '/classes/' + group.id

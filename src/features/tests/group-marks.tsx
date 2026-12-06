@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { FlagPennantIcon } from '@phosphor-icons/react/dist/csr/FlagPennant'
 import { UsersThreeIcon } from '@phosphor-icons/react/dist/csr/UsersThree'
 import { optionLabels, readQuestion } from './question-text'
@@ -22,6 +23,7 @@ import { collectFieldErrors, type FieldErrors } from '../../lib/field-errors'
 import { groupSchema, visibleGroupErrors } from './group-validation'
 
 type Props = {
+  actionSlot: HTMLDivElement | null
   client: Backend
   test: Test
   assignments: Assignment[]
@@ -30,7 +32,7 @@ type Props = {
   refresh: () => Promise<boolean>
 }
 
-export function GroupMarks({ client, test, assignments, avatars, roster, refresh }: Props) {
+export function GroupMarks({ actionSlot, client, test, assignments, avatars, roster, refresh }: Props) {
   const toast = useWorkspaceToast()
   const [open, setOpen] = useState(false)
   const [kind, setKind] = useState<'group' | 'team'>('group')
@@ -185,7 +187,7 @@ export function GroupMarks({ client, test, assignments, avatars, roster, refresh
       setBusy(false)
     }
   }
-  if (eligible.length < 2 && !history.length && !loadError) return null
+  const needsStudents = eligible.length < 2
 
   return (
     <Dialog open={open && eligible.length >= 2} onOpenChange={next => {
@@ -197,15 +199,21 @@ export function GroupMarks({ client, test, assignments, avatars, roster, refresh
       setExpanded(null)
       setOpen(next)
     }}>
-      <Card className="shared-marks min-w-0">
+      {actionSlot && createPortal(needsStudents ? (
+        <Button type="button" variant="outline" aria-disabled="true"
+          title="Two eligible students are needed for group marks"
+          onClick={() => toast.info('Group marks need two students without approved marks or an absence.')}>
+          <UsersThreeIcon aria-hidden /> Group marks
+        </Button>
+      ) :
+        <DialogTrigger disabled={busy} render={<Button variant="outline" />}>
+          <UsersThreeIcon aria-hidden /> Group marks
+        </DialogTrigger>, actionSlot
+      )}
+      {(history.length > 0 || loadError) && <Card className="shared-marks min-w-0">
         <CardContent className="shared-marks-content">
           <div className="shared-marks-heading">
-            <h2>Group and team marks</h2>
-            {eligible.length >= 2 && (
-              <DialogTrigger disabled={busy} render={<Button variant="outline" />}>
-                Record shared marks
-              </DialogTrigger>
-            )}
+            <h2>Shared marks history</h2>
           </div>
           {loadError && (
             <Notice error>
@@ -246,7 +254,7 @@ export function GroupMarks({ client, test, assignments, avatars, roster, refresh
             </details>
           ))}
         </CardContent>
-      </Card>
+      </Card>}
       <DialogContent showCloseButton={!busy} className="shared-dialog min-w-0 gap-0 bg-muted p-1 sm:max-w-xl min-[52rem]:max-w-[min(66rem,calc(100vw-3rem))]">
         <header className="flex min-w-0 items-center gap-3 px-3 py-3 pr-12">
           <SubjectIcon subject={test.subject} size={36} />

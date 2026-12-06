@@ -1,7 +1,6 @@
-import { InfoIcon } from '@phosphor-icons/react/dist/csr/Info'
-import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight'
-import { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock'
-import { TrayIcon } from '@phosphor-icons/react/dist/csr/Tray'
+import { StatCard } from '../classes/class-performance'
+import { TestRing, ResultStages, ResultProgress } from './test-stats'
+import { Chip } from '../../components/ui/chip'
 import { ClassAvatar } from '../../components/class-avatar'
 import { SubjectLabel } from '../../components/subject-icon'
 import { ListPagination } from '../../components/list-pagination'
@@ -51,6 +50,7 @@ export function TeacherTests({ data }: { data: ClassroomData }) {
   const tests = matching.filter(test => matchesTest(test, view, pending, 'all', ''))
   const result = paginate(tests, page)
   const awaitingReview = matching.filter(test => pending.has(test.id))
+  const backlog = [...awaitingReview].sort((a, b) => b.pending_count - a.pending_count).slice(0, 5)
   const submissions = awaitingReview.reduce((sum, test) => sum + test.pending_count, 0)
   const assigned = matching.filter(test => test.published_at)
   const assignedCount = assigned.length
@@ -77,7 +77,7 @@ export function TeacherTests({ data }: { data: ClassroomData }) {
             title="Create your first test"
             description="Add questions, choose a class, and collect student marks for review."
             action={
-              <ActionLink href="#/tests/new">
+              <ActionLink href="#/tests/new" size="default">
                 <Plus data-icon="inline-start" />
                 Create test
               </ActionLink>
@@ -91,48 +91,40 @@ export function TeacherTests({ data }: { data: ClassroomData }) {
   return (
     <div className="tc-page tc-tests-page">
       <h1 className="sr-only">Tests</h1>
-      <dl className="tc-results-overview" aria-label="Student results for the current class and search">
-        <div>
-          <dt><TrayIcon aria-hidden />Pending review</dt>
-          <dd>
-            {submissions ? (
-              <button type="button" aria-label={`Pending review, ${submissions} submissions. Show tests to review`}
-                onClick={() => {
-                  setView('pending')
-                  setPage(1)
-                  reviewFilter.current?.focus()
-                }}>
-                {submissions}<CaretRightIcon aria-hidden />
-              </button>
-            ) : 0}
-          </dd>
+      <div className="tc-library-scope">
+        <SelectField hideLabel label="Filter by class" value={classFilter}
+          options={[
+            { id: 'all', name: 'All classes', icon: <UsersIcon aria-hidden="true" size={16} /> },
+            ...data.classes.map(group => ({
+              id: group.id, name: group.name,
+              icon: <ClassAvatar classId={group.id} avatarKey={group.avatar_key} className="size-5" />,
+            })),
+          ]}
+          onChange={value => { setClassFilter(value); setPage(1) }} />
+      </div>
+      <section className="class-stats tc-test-summary" aria-label="Results for matching tests">
+        <div className="class-stats-grid">
+          <StatCard title="Tests assigned" value={<>{assignedCount}<small> of {matching.length}</small></>}
+            detail={<p>{matching.length - assignedCount} drafts (amber) and {assignedCount} assigned tests (green) match your search and class.</p>}>
+            <TestRing value={assignedCount} total={matching.length} />
+          </StatCard>
+          <StatCard title="Pending review" value={submissions ? (
+            <button type="button" className="text-link underline-offset-4 hover:underline" aria-label={`Show tests with ${submissions} submissions pending review`}
+              onClick={() => { setView('pending'); setPage(1); reviewFilter.current?.focus() }}>{submissions}</button>
+          ) : 0} detail={<>
+            <p>{submissions} submissions across {awaitingReview.length} tests need review. Bars show {awaitingMarks} awaiting marks, {submissions} pending review and {reviewed} reviewed, from left to right.</p>
+            {backlog.length > 0 && <dl className="class-stat-bands" aria-label="Tests with the most pending submissions">
+              {backlog.map(test => <div key={test.id}><dt>{test.title}</dt><dd>{test.pending_count}</dd></div>)}
+            </dl>}
+          </>}>
+            <ResultStages open={awaitingMarks} pending={submissions} reviewed={reviewed} />
+          </StatCard>
+          <StatCard title="Results reviewed" value={<>{reviewed}<small> of {total}</small></>}
+            detail={<p>Approved marks and recorded absences count as reviewed. {awaitingMarks} results are awaiting marks and {submissions} are pending review.</p>}>
+            <ResultProgress label="Reviewed results" value={reviewed} total={total} />
+          </StatCard>
         </div>
-        <div>
-          <dt><ClockIcon aria-hidden />Awaiting marks</dt>
-          <dd>{awaitingMarks}</dd>
-        </div>
-        <div>
-          <dt>
-            Reviewed
-            <Tooltip>
-              <TooltipTrigger render={<button type="button" aria-label="About reviewed results" />}>
-                <InfoIcon aria-hidden />
-              </TooltipTrigger>
-              <TooltipContent>Results with approved marks or a recorded absence.</TooltipContent>
-            </Tooltip>
-          </dt>
-          <dd>{reviewed} <span>of {total}</span></dd>
-          {total > 0 && (
-            <dd className="tc-review-ring" aria-hidden="true">
-              <svg viewBox="0 0 40 40">
-                <circle cx="20" cy="20" r="17" />
-                <circle cx="20" cy="20" r="17" pathLength="100"
-                  strokeDasharray={100 * reviewed / total + ' 100'} transform="rotate(-90 20 20)" />
-              </svg>
-            </dd>
-          )}
-        </div>
-      </dl>
+      </section>
       <section aria-label="Test library" className="tc-section">
         <Card className="tc-panel tc-library">
           <div className="tc-library-header">
@@ -152,7 +144,7 @@ export function TeacherTests({ data }: { data: ClassroomData }) {
               {views.map(({ id, label, count }) => (
                 <ToggleGroupItem ref={id === 'pending' ? reviewFilter : undefined} value={id} className="tc-view" key={id}>
                   {label}
-                  <span className="cp-label cp-label-muted">{count}</span>
+                  <Chip label={String(count)} />
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
@@ -172,16 +164,7 @@ export function TeacherTests({ data }: { data: ClassroomData }) {
                   }}
                 />
               </label>
-              <SelectField hideLabel label="Filter by class" value={classFilter}
-                options={[
-                  { id: 'all', name: 'All classes', icon: <UsersIcon aria-hidden="true" size={16} /> },
-                  ...data.classes.map(group => ({
-                    id: group.id, name: group.name,
-                    icon: <ClassAvatar classId={group.id} avatarKey={group.avatar_key} className="size-5" />,
-                  })),
-                ]}
-                onChange={value => { setClassFilter(value); setPage(1) }} />
-              <ActionLink href="#/tests/new">
+              <ActionLink href="#/tests/new" size="default">
                 <Plus data-icon="inline-start" />
                 Create test
               </ActionLink>

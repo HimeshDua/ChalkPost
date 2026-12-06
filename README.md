@@ -122,7 +122,7 @@ In Create test, generate and review questions before adding them. Manual editing
 
 The selected provider receives relevant excerpts, the topic, optional teacher instructions and snippets of existing questions to limit repetition.
 Remove private student data first. Provider quotas and charges vary. ChalkPost never switches providers automatically.
-Teacher answer keys are generated separately on the marks page. Only question text and choices are sent for this action. Review answers before marking. Suggestions disappear when you leave the page.
+The Answer key tab saves generated answers privately for the teacher and test. Generation sends question text and choices to the selected provider. Recheck with AI also sends the saved answers. A completed recheck replaces the previous key only after every answer is ready. Review suggestions before marking.
 
 Generation runs in batches of up to ten, with up to 100 questions per test.
 Before each batch, ChalkPost checks the selected model's current limits. It reserves

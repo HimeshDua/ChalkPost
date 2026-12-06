@@ -12,7 +12,7 @@ import './class-performance.css'
 
 type ClassPerformanceProps = { data: ClassroomData; tests: TestHeader[] }
 
-function StatCard({ title, value, detail, children }: {
+export function StatCard({ title, value, detail, children }: {
   title: string; value: ReactNode; detail: ReactNode; children?: ReactNode
 }) {
   return (

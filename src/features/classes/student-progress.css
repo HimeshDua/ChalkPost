@@ -1,0 +1,69 @@
+@media (min-width: 1100px) {
+  .student-record[data-student-progress] {
+    grid-template-columns: minmax(0,1fr) minmax(16rem,18rem);
+  }
+  [data-student-progress] > * { grid-column: 1 / -1; }
+
+  @container record (min-width: 850px) {
+    [data-student-progress] > .page-heading,
+    [data-student-progress] > .record-grade { grid-column: 1 / -1; }
+
+    [data-student-progress] > .record-history { grid-column: 1; grid-row: 3; align-self: start; }
+    [data-student-progress] > .record-chart { grid-column: 2; grid-row: 3; align-self: start; }
+
+    .student-record[data-student-progress] > [data-slot="card"] {
+      border-radius: var(--radius-xl);
+      box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+    }
+
+    .student-record[data-student-progress] > :is(.record-grade, .record-chart) {
+      padding: 0;
+      gap: 0;
+      background: var(--card);
+    }
+
+    [data-student-progress] .record-grade-main {
+      border: 0;
+      box-shadow: none;
+      padding: 16px 20px;
+      gap: 16px;
+    }
+
+    [data-student-progress] .record-ring { width: 52px; font-size: 16px; }
+    [data-student-progress] .record-percentage { font-size: 26px; }
+    [data-student-progress] .record-grade-stats dd { font-size: 24px; }
+
+    [data-student-progress] .record-chart header {
+      min-height: 54px;
+      padding: 12px 16px;
+      border-block-end: 1px solid var(--border);
+    }
+
+    [data-student-progress] .record-chart h2 { font-size: 14px; }
+    [data-student-progress] .record-chart h2 > svg { display: none; }
+    .student-record[data-student-progress] .record-bars {
+      padding: 2px 16px;
+      border: 0;
+      box-shadow: none;
+    }
+
+    [data-student-progress] .record-bars li { gap: 10px; padding-block: 14px; }
+    [data-student-progress] .record-bars li > svg { width: 28px; height: 28px; }
+    [data-student-progress] .record-bars h3 { font-size: 14px; line-height: 1.4; }
+    [data-student-progress] .record-bars h3 + div { font-size: 12px; line-height: 1.5; }
+    [data-student-progress] .record-bars li > div:last-child { flex-direction: column; align-items: end; gap: 4px; }
+    [data-student-progress] .record-bars strong { font-size: 16px; line-height: 1.4; }
+
+    [data-student-progress] .record-history header { padding: 14px 16px; }
+    [data-student-progress] .history-tools { grid-template-columns: minmax(0,1.4fr) repeat(3,minmax(0,1fr)); margin-top: 12px; }
+    [data-student-progress] .history-table :is(th,td) { padding: 10px 8px; }
+    [data-student-progress] .history-table tr > :first-child { padding-inline-start: 16px; }
+    [data-student-progress] .history-table tr > :nth-child(2) { width: 8rem; }
+    [data-student-progress] .history-table tr > :nth-child(3) { width: 5.5rem; }
+    [data-student-progress] .history-table tr > :nth-child(4) { width: 4.5rem; }
+    [data-student-progress] .history-table tr > :nth-child(5) { width: 4rem; }
+    [data-student-progress] .history-table tr > :last-child { width: 28px; padding-inline-start: 0; }
+    [data-student-progress] .history-table thead th { padding-block: 8px; }
+    [data-student-progress] .history-table a { font-weight: 550; line-height: 1.4; }
+  }
+}

@@ -10,8 +10,9 @@ import { PageHeader } from '../../components/classroom'
 import { Mascot } from '../../components/mascots'
 import { Card } from '../../components/ui/card'
 import { SubjectIcon } from '../../components/subject-icon'
-import { Chip } from '../../components/ui/chip'
+import { GradeChip } from '../../components/ui/chip'
 import './student-charts.css'
+import './student-progress.css'
 import { StudentHistory } from './student-history'
 import { aggregateGrades, scoresBySubject, type studentRecord } from './student-record'
 
@@ -49,7 +50,7 @@ export function StudentDetail({ record, teacher, client, refresh }: {
   ) : null
 
   return (
-    <div className="student-record grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+    <div className="student-record grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4" data-student-progress={!teacher || undefined}>
       <PageHeader action={actions} title={
         <span className="flex min-w-0 items-center gap-3 wrap-anywhere [&>svg]:shrink-0">
           <Mascot variant={record.avatar} size={44} />
@@ -58,7 +59,7 @@ export function StudentDetail({ record, teacher, client, refresh }: {
       } />
       {teacher && mode && allowed && (
         <StudentEditor key={mode} client={client} classId={classId} studentId={record.id}
-          studentName={record.name} mode={mode} busy={busy} setBusy={setBusy}
+          studentName={record.name} loginEmail={login?.username} mode={mode} busy={busy} setBusy={setBusy}
           refresh={refresh} onClose={() => setMode(undefined)} />
       )}
       <Card className="record-grade" role="region" aria-labelledby="overall-grade">
@@ -110,7 +111,7 @@ export function StudentDetail({ record, teacher, client, refresh }: {
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1 @sm:flex-row @sm:items-center @sm:gap-3">
                       <strong className="text-lg leading-6 font-semibold tracking-tight">{grade.percentage}%</strong>
-                      <span className="inline-flex w-9 justify-center"><Chip label={grade.grade} tone="success" /></span>
+                      <span className="inline-flex w-9 justify-center"><GradeChip grade={grade.grade} /></span>
                     </div>
                   </li>
                 )
@@ -119,7 +120,7 @@ export function StudentDetail({ record, teacher, client, refresh }: {
           ) : <p className="py-3">No approved results yet.</p>}
         </div>
       </Card>
-      <StudentHistory rows={history} multipleClasses={classes.length > 1} />
+      <StudentHistory rows={history} multipleClasses={classes.length > 1} mobileFilters={!teacher} />
     </div>
   )
 }

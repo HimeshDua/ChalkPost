@@ -5,6 +5,10 @@ import fonts from 'pdfmake/build/vfs_fonts'
 
 pdfMake.addVirtualFileSystem(fonts)
 
+export function pdfBlob(doc: TDocumentDefinitions) {
+  return pdfMake.createPdf(doc).getBlob()
+}
+
 export function resultsPdf(title: string, rows: ResultRow[]) {
   const doc: TDocumentDefinitions = {
     info: { title: title + ' results', creator: 'ChalkPost' },
@@ -25,5 +29,5 @@ export function resultsPdf(title: string, rows: ResultRow[]) {
     ],
     footer: (page, total) => ({ text: page + ' / ' + total, alignment: 'right', margin: [0, 8, 32, 0], fontSize: 9 }),
   }
-  return pdfMake.createPdf(doc).getBlob()
+  return pdfBlob(doc)
 }

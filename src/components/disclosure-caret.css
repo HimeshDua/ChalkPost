@@ -1,7 +1,18 @@
 summary:has(> .disclosure-caret) { list-style: none; }
 summary:has(> .disclosure-caret)::-webkit-details-marker { display: none; }
 
+/* Base UI waits to unmount panels with any nonzero transition duration,
+   including the app's short reduced-motion fallback. */
+.disclosure-panel {
+  transition: none !important;
+  animation: none !important;
+}
+
+/* Keep trigger feedback immediate. The caret owns the entire toggle transition. */
+:is(button, summary):has(> .disclosure-caret) { transition-property: none; }
+
 .disclosure-caret {
+  transition-property: none;
   flex: none;
   transform-origin: center;
   rotate: 0deg;

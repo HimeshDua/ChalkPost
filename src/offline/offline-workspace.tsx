@@ -1,3 +1,4 @@
+import { WorkspaceHeading } from '../components/workspace-heading'
 import type { ReactNode } from 'react'
 import type { ClassroomData, TestSummary } from '../domain/classroom'
 import { marksStatus } from '../domain/classroom'
@@ -9,7 +10,7 @@ import { ClassAvatar } from '../components/class-avatar'
 
 function Sheet({ title, children }: { title: string; children: ReactNode }) {
   return <section className="grid min-w-0 gap-5">
-    <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">{title}</h1>
+    <WorkspaceHeading className="text-2xl font-semibold tracking-tight wrap-anywhere" title={title} />
     {children}
   </section>
 }

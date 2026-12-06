@@ -1,3 +1,4 @@
+import { Popover } from '@base-ui/react/popover'
 import { LockSimpleIcon } from '@phosphor-icons/react/dist/csr/LockSimple'
 import { ArrowDownIcon } from '@phosphor-icons/react/dist/csr/ArrowDown'
 import { SubjectIcon } from '../../components/subject-icon'
@@ -46,6 +47,7 @@ import { teacherTestPath } from './test-link'
 import { GenerateQuestions } from '../ai/generate-questions'
 import { kinds } from '../ai/generation'
 import { clearRecovery, editorRecoverySchema, localRecoveryStorage, readRecovery, recoveryKey, writeRecovery } from './editor-recovery'
+import { MobileDraftAction } from './mobile-draft-action'
 import { BatchPicker } from './batch-picker'
 import { runBatchAssignment } from './batch-assignment'
 import { QuestionBank } from './question-bank'
@@ -74,6 +76,26 @@ const questionTypes = Object.entries(kinds).map(([id, name]) => ({ id, name }))
 function editorQuestion(id: number, savedText = ''): EditorQuestion {
   const { text, options } = readQuestion(savedText)
   return { id, text, kind: options ? 'mcq' : 'short', options: options ?? optionLabels.map(() => '') }
+}
+
+function SubjectLockHint({ reason }: { reason: string }) {
+  const [open, setOpen] = useState(false)
+  return <Popover.Root open={open} onOpenChange={setOpen}>
+    <Popover.Trigger type="button" aria-label="Why is Subject locked?" openOnHover delay={150}
+      onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setOpen(true) }}
+      className="inline-grid size-6 place-items-center rounded-sm text-muted-foreground hover:bg-muted focus-visible:outline-2">
+      <LockSimpleIcon size={14} aria-hidden />
+    </Popover.Trigger>
+    <Popover.Portal>
+      <Popover.Positioner side="top" sideOffset={4} collisionPadding={12} className="z-50">
+        <Popover.Popup initialFocus={false} finalFocus={false}
+          className="max-w-60 rounded-md border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-md">
+          <Popover.Title className="sr-only">Subject locked</Popover.Title>
+          <Popover.Description>{reason}</Popover.Description>
+        </Popover.Popup>
+      </Popover.Positioner>
+    </Popover.Portal>
+  </Popover.Root>
 }
 
 export function TestEditor({
@@ -233,7 +255,9 @@ export function TestEditor({
   const questionCount = questions.filter((question) =>
     question.text.trim(),
   ).length
-  const subjectLocked = Boolean(subject) && (questions.some(hasQuestionContent) || hasSuggestions)
+  const hasQuestionText = questions.some(hasQuestionContent)
+  const subjectLocked = Boolean(subject) && (hasQuestionText || hasSuggestions)
+  const lockedBy = hasQuestionText && hasSuggestions ? 'questions and AI suggestions' : hasSuggestions ? 'AI suggestions' : 'questions'
   const existingQuestions = questions.map(q => formatQuestion(q.text, q.kind === 'mcq' ? q.options : undefined)).filter(Boolean)
   function addQuestions(items: string[]) {
     const additions = items.slice(0, testLimits.questions - questions.filter(hasQuestionContent).length).map((text, index) => editorQuestion(nextQuestion + index, text))
@@ -414,10 +438,12 @@ export function TestEditor({
     }
   }
 
+  const draftLabel = saveAction === 'draft' ? 'Saving draft…' : copyOnly ? 'Save as new draft' : multiple ? 'Save drafts' : 'Save draft'
+  const draftDisabled = busy || offline || !classId || missingBatch
   return (
-    <div className="tc-page tc-editor-page">
+    <div className="tc-page tc-editor-page" data-create-test={test ? undefined : ''}>
       <PageHeader
-        title={test ? 'Edit draft' : 'Create test'}
+        title={test ? 'Edit draft' : 'New test'}
         action={
           <Button type="button" variant="ghost" className="tc-assignment-jump"
             onClick={() => {
@@ -466,7 +492,7 @@ export function TestEditor({
               <CardContent className="tc-panel-body tc-details-container">
                 <FieldGroup className="tc-editor-details">
                   <Field data-invalid={Boolean(fields.title)}>
-                    <FieldLabel htmlFor="test-title">Test title</FieldLabel>
+                    <FieldLabel htmlFor="test-title">Title</FieldLabel>
                     <Input
                       id="test-title"
                       aria-invalid={Boolean(fields.title)}
@@ -504,6 +530,7 @@ export function TestEditor({
                       options={testSubjects.map(name => ({ id: name, name, icon: <SubjectIcon subject={name} /> }))}
                       value={subject}
                       error={fields.subject}
+                      labelAction={subjectLocked && <SubjectLockHint reason={`Clear ${lockedBy} to change the subject.`} />}
                       isDisabled={busy || subjectLocked}
                       onChange={value => { if (!subjectLocked) { touch('subject'); setSubject(value) } }}
                     />
@@ -529,7 +556,6 @@ export function TestEditor({
                       )}
                     </Field>
                   </FieldGroup>
-                  {subjectLocked && <FieldDescription>Subject is locked while questions or AI suggestions contain content. Clear them to change it.</FieldDescription>}
                 </FieldGroup>
               </CardContent>
             </Card>
@@ -922,9 +948,9 @@ export function TestEditor({
                   variant="outline"
                   type="submit"
                   value="draft"
-                  disabled={busy || offline || !classId || missingBatch}
+                  disabled={draftDisabled}
                 >
-                  {saveAction === 'draft' ? 'Saving draft…' : copyOnly ? 'Save as new draft' : multiple ? 'Save drafts' : 'Save draft'}
+                  {draftLabel}
                 </Button>
                 <Button
                   type="button"
@@ -946,6 +972,7 @@ export function TestEditor({
           </aside>
         </fieldset>
       </form>
+      {!test && <MobileDraftAction label={draftLabel} disabled={draftDisabled || Boolean(recovery) || Boolean(batchNotice)} />}
       <Dialog open={confirmOpen && !offline} onOpenChange={setConfirmOpen}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] min-w-0 gap-0 overflow-y-auto bg-muted p-1 sm:max-w-md">
           <DialogHeader className="flex-row items-center gap-3 px-3 py-3 pr-11">

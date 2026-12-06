@@ -10,6 +10,8 @@
 .record-history header { padding: 18px; }
 .record-history h2 { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; letter-spacing: -.02em; }
 .history-tools { display: grid; grid-template-columns: minmax(0,1fr) repeat(3,minmax(0,9rem)); gap: 8px; margin-top: 16px; }
+.history-filters { display: contents; }
+.history-filter-toggle { display: none; }
 .history-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; min-height: 32px; }
 .history-table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: right; }
 .history-table :is(th,td) { padding: 13px 10px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
@@ -42,7 +44,7 @@
 }
 @container record (max-width: 460px) {
   .history-tools { grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); }
-  .history-tools > :nth-child(2) { grid-column: 1 / -1; }
+  .history-filters > :first-child { grid-column: 1 / -1; }
   .history-table tbody th, .history-table tbody tr > :nth-child(2) { grid-column: 1 / -1; justify-self: start; }
 }
 @media (any-pointer: coarse) {
@@ -51,4 +53,18 @@
 
 @container record (max-width: 312px) {
   .history-tools { grid-template-columns: minmax(0,1fr); }
+}
+
+@media (max-width: 640px) {
+  .record-history[data-mobile-filters] header { padding: 16px; }
+  .record-history[data-mobile-filters] .history-filter-toggle { display: inline-flex; min-height: 44px; touch-action: manipulation; }
+  .record-history[data-mobile-filters] .history-tools { grid-template-columns: minmax(0,1fr); margin-top: 12px; }
+  .record-history[data-mobile-filters] .history-tools input { min-height: 44px; font-size: 16px; }
+  .record-history[data-mobile-filters] .history-filters { display: none; }
+  .record-history[data-mobile-filters] .history-filters[data-open=true] { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: 8px; }
+  .record-history[data-mobile-filters] .history-filters [data-slot="select-trigger"] { min-height: 44px; }
+  .record-history[data-mobile-filters] .history-table tbody tr { gap: 12px 8px; }
+  .record-history[data-mobile-filters] .history-table tbody th > a { display: block; line-height: 1.45; }
+  .record-history[data-mobile-filters] .history-table td:nth-child(n+3) { font-variant-numeric: tabular-nums; }
+  .record-history[data-mobile-filters] .history-table tbody tr:active { background: var(--accent); }
 }

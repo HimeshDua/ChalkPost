@@ -23,6 +23,7 @@ export function StudentEditor({
   classId,
   studentId,
   studentName,
+  loginEmail,
   mode,
   busy,
   setBusy,
@@ -33,6 +34,7 @@ export function StudentEditor({
   classId: string
   studentId: string
   studentName: string
+  loginEmail?: string | null
   mode: EditorMode
   busy: boolean
   setBusy: (busy: boolean) => void
@@ -86,7 +88,7 @@ export function StudentEditor({
   return (
     <AccountDialog
       title={mode === 'name' ? 'Edit name' : 'Reset password'}
-      description={studentName}
+      description={loginEmail ? (mode === 'name' ? loginEmail : `${studentName} · ${loginEmail}`) : studentName}
       icon={mode === 'name' ? <PencilSimpleIcon size={20} /> : <KeyIcon size={20} />}
       submitLabel={mode === 'name' ? 'Save name' : 'Reset password'}
       busy={busy}

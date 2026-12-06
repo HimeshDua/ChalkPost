@@ -1,3 +1,4 @@
+import { GradeChip } from '../../components/ui/chip'
 import { SubjectLabel } from '../../components/subject-icon'
 import { useId, useState } from 'react'
 import { CaretLeftIcon } from '@phosphor-icons/react/dist/csr/CaretLeft'
@@ -160,7 +161,7 @@ export function SubjectBars({ scores }: { scores: Score[] }) {
             <span><strong><SubjectLabel subject={subject} /></strong><small>{earned} / {possible} marks Ã‚· {rows.length} {rows.length === 1 ? 'test' : 'tests'}</small></span>
             <span className="record-track" aria-hidden="true"><i style={{ width: overall.percentage + '%' }} /></span>
             <b>{overall.percentage}%</b>
-            <span className="record-letter cp-label cp-label-blue">{overall.grade}</span>
+            <GradeChip grade={overall.grade} className="record-letter" />
           </li>
         )
       })}

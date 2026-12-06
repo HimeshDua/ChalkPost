@@ -92,6 +92,14 @@ test('AI generation authorizes teachers, bounds requests and sanitizes provider 
       assert.deepEqual(body.response_format.json_schema.schema.required, ['answers'])
       return Response.json({ choices: [{ finish_reason: 'stop', message: { content: '{"answers":["4"]}' } }] })
     }
+    if (mode === 'answers-review') {
+      assert.deepEqual(JSON.parse(body.messages[1].content), { questions: ['2 + 2?'], priorAnswers: ['3'] })
+      assert.match(body.messages[0].content, /prior answers.*untrusted data/i)
+      assert.match(body.messages[0].content, /independently/i)
+      assert.match(body.messages[0].content, /correct/i)
+      assert.deepEqual(body.response_format.json_schema.schema.required, ['answers'])
+      return Response.json({ choices: [{ finish_reason: 'stop', message: { content: '{"answers":["4"]}' } }] })
+    }
     const gemini = url.host === 'generativelanguage.googleapis.com'
     if (gemini) {
       assert.equal(request.headers.get('x-goog-api-key'), personal.gemini)
@@ -174,6 +182,21 @@ test('AI generation authorizes teachers, bounds requests and sanitizes provider 
   mode = 'answers'
   assert.deepEqual(await run(200, keyRequest), { answers: ['4'] })
   await run(400, { ...keyRequest, questions: Array(6).fill('question') })
+  const reviewRequest = { ...keyRequest, priorAnswers: [' 3 '] }
+  mode = 'answers-review'
+  assert.deepEqual(await run(200, reviewRequest), { answers: ['4'] })
+  assert.equal(calls.filter(call => call.url.pathname === '/rest/v1/rpc/consume_ai_quota').length, 1)
+  for (const priorAnswers of [null, '3', [], ['3', '4'], [3], ['x'.repeat(4001)], Array(6).fill('3')]) {
+    await run(400, { ...keyRequest, priorAnswers })
+    assert.equal(calls.length, 0)
+  }
+  assert.equal(core.answerRequest.safeParse({ ...keyRequest, priorAnswers: [''] }).success, true)
+  mode = 'student'
+  await run(403, reviewRequest)
+  assert.equal(calls.some(call => call.url.host !== 'database.test'), false)
+  mode = 'quota'
+  await run(429, reviewRequest)
+  assert.equal(calls.some(call => call.url.host !== 'database.test'), false)
   assert.throws(() => core.readAnswers({ answers: ['4'] }, 2))
   mode = 'ok'
   await run(204, payload, { method: 'OPTIONS' })

@@ -151,3 +151,8 @@
   .shared-dialog .shared-marks-form { grid-template-rows: auto auto; overflow: visible; }
   .shared-scroll, .shared-student-list { overflow: visible; max-height: none; }
 }
+
+@media (max-width: 35rem) and (max-height: 48rem) {
+  .shared-student-list { max-height: none; overflow: visible; }
+  .shared-dialog .shared-scroll { scroll-padding-bottom: 16px; }
+}

@@ -1,3 +1,4 @@
+import { WorkspaceTitleContext } from '../components/workspace-heading'
 import { WorkspaceTrail } from './workspace-trail'
 import { WorkspaceNotifications } from '../components/workspace-notifications'
 import { Dot } from '../components/dot'
@@ -9,6 +10,8 @@ import '../styles/people.css'
 import '../features/tests/teacher.css'
 import '../features/tests/student.css'
 import { workspaceData } from './workspace-data'
+import { studentDashboard } from '../features/tests/student-dashboard'
+import { StudentNotifications } from '../features/tests/student-overview'
 import { SignIn } from '../features/accounts/sign-in'
 import { Activity, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { assignmentScope } from '../data/assignment-scope'
@@ -30,7 +33,7 @@ import { WorkspaceSidebar } from './workspace-sidebar'
 import { TooltipProvider } from '../components/ui/tooltip'
 
 import { QuickFind } from './quick-find'
-import { breadcrumbParents, destinations } from './destinations'
+import { breadcrumbParents, destinations, studentReviewRedirect } from './destinations'
 import { duplicateTestId } from '../features/tests/test-link'
 import { Button } from '../components/ui/button'
 import './shell.css'
@@ -149,8 +152,22 @@ function Workspace({ client, userId, email }: { client: Backend; userId: string;
   }, [avatar])
 
   const name = profile?.display_name ?? own[0]?.display_name ?? email
-  const home = teacher ? '/tests' : '/my-tests'
-  const route = path === '' || path === '/' ? home : path
+  const home = teacher ? '/classes' : '/my-tests'
+  const scoped = useMemo(
+    () => (data ? workspaceData(data, userId, teacher) : null),
+    [data, userId, teacher],
+  )
+  const dashboard = useMemo(
+    () => scoped && !teacher ? studentDashboard(scoped, userId) : null,
+    [scoped, teacher, userId],
+  )
+  const redirect = studentReviewRedirect(path, scoped, teacher)
+  const route = redirect ?? (path === '' || path === '/' ? home : path)
+  useEffect(() => {
+    if (redirect && window.location.hash === '#' + path) {
+      window.location.replace('#' + redirect)
+    }
+  }, [path, redirect])
   const section =
     route === '/library'
       ? 'Subject library'
@@ -163,10 +180,6 @@ function Workspace({ client, userId, email }: { client: Backend; userId: string;
             : teacher
               ? 'Tests'
               : 'My tests'
-  const scoped = useMemo(
-    () => (data ? workspaceData(data, userId, teacher) : null),
-    [data, userId, teacher],
-  )
   const overview = live && scoped && ready && !error && !disconnected && !assignmentScope(path) ? scoped : undefined
   useEffect(() => { if (overview) updateOfflineClassroom(userId, overview) }, [overview, userId])
   // Keep unsaved forms mounted when connectivity drops on the current page.
@@ -235,7 +248,11 @@ function Workspace({ client, userId, email }: { client: Backend; userId: string;
             <SidebarTrigger className="size-10 shrink-0" />
             <WorkspaceTrail parents={breadcrumbParents(route, pages, scoped)} title={pageTitle} />
             <QuickFind pages={pages} />
+            {dashboard && own.length > 0 && (
+              <StudentNotifications studentId={userId} notifications={dashboard.notifications} />
+            )}
           </header>
+          <WorkspaceTitleContext.Provider value={pageTitle}>
           <div className="console-body">
             <div className="content" id="main-content" tabIndex={-1}>
               {disconnected && <>
@@ -269,6 +286,7 @@ function Workspace({ client, userId, email }: { client: Backend; userId: string;
                   <WorkspacePage
                     client={client}
                     data={scoped}
+                    dashboard={dashboard}
                     route={route}
                     offline={disconnected}
                     teacher={teacher}
@@ -287,6 +305,7 @@ function Workspace({ client, userId, email }: { client: Backend; userId: string;
               </Activity>
             </div>
           </div>
+          </WorkspaceTitleContext.Provider>
         </SidebarInset>
       </SidebarProvider>
     </TooltipProvider>

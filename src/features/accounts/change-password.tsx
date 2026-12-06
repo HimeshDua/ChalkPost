@@ -66,7 +66,7 @@ export function ChangePassword({ client }: { client: Backend }) {
   }
   return (
     <section className="people-password-section" aria-label="Password">
-      <div><h3>Password</h3><p>Keep your account secure with a strong password.</p></div>
+      <h3>Password</h3>
       <Button variant="outline" onClick={() => { clear(); setOpen(true) }}>Change password</Button>
       {open && (
         <AccountDialog
