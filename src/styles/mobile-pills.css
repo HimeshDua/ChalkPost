@@ -74,7 +74,10 @@
 
 /* Keep the four status filters together on small phones; counts stay accessible. */
 @media (width <= 25rem) {
-  .tc-tests-page .tc-library .tc-library-header .tc-views > .tc-view { padding-inline: 4px; }
+  .tc-tests-page .tc-library .tc-library-header .tc-views > .tc-view {
+    flex: 1 1 auto;
+    padding-inline: clamp(4px, calc(10vw - 28px), 12px);
+  }
   .tc-library .tc-views [data-slot="chip"] {
     position: absolute;
     width: 1px;

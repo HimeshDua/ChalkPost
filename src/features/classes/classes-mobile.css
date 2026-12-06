@@ -36,3 +36,30 @@
   .class-detail .class-performance-test a,
   .class-detail .class-performance-review-link { min-height: 2.75rem; }
 }
+
+@media (width < 48rem) {
+  @container (max-width: 32rem) {
+    .class-detail .class-performance-tests tbody tr {
+      padding: 10px 14px 12px;
+      gap: 6px 8px;
+    }
+    .class-performance-tests tbody td.tabular-nums {
+      grid-row: 2;
+      line-height: 1.4;
+      font-weight: 550;
+    }
+    .class-performance-mobile-label { margin-bottom: 2px; font-weight: 400; }
+    .class-performance-test a { font-weight: 600; }
+    .class-performance-tests tr:has(.class-performance-review[data-pending="false"]) .class-performance-test {
+      grid-column: 1 / -1;
+    }
+    .class-performance-review[data-pending="false"] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .class-performance-review-link { text-align: end; white-space: normal; }
+  }
+}

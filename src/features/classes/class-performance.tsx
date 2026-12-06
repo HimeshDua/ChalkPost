@@ -136,7 +136,7 @@ export function ClassTestsTable({ data, tests }: ClassPerformanceProps) {
                   <span className="class-performance-mobile-label" aria-hidden="true">Absent</span>
                   {result.absent}
                 </TableCell>
-                <TableCell role="cell" className="class-performance-review">
+                <TableCell role="cell" className="class-performance-review" data-pending={pending > 0}>
                   {pending > 0 ? (
                     <a className="class-performance-review-link" href={reviewHref} aria-label={pending + ' to review for ' + test.title}>
                       {pending} to review
