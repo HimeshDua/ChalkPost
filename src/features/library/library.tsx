@@ -6,6 +6,7 @@ import { useWorkspaceToast } from '../../components/workspace-notifications'
 import { useCallback, useMemo, useEffect, useRef, useState, type FormEvent } from 'react'
 import { errorMessage, type Backend } from '../../data/backend'
 import { loadPages } from '../../data/load-pages'
+import { feedbackForAction } from '../../lib/haptics'
 import { BookOpen, ChevronRight, ClipboardList, Plus, Search, TestPaper, Trash2 } from '../../components/icons'
 import { Empty, Notice, SelectField } from '../../components/classroom'
 import { Button } from '../../components/ui/button'
@@ -290,6 +291,7 @@ export function Library({ client, userId }: { client: Backend; userId: string })
   }
   async function readFile(file: File | undefined) {
     if (!file || !subject || busy) return
+    const feedback = feedbackForAction(composerHeading.current)
     setImportNotice('')
     setImportError('')
     setFormError('')
@@ -297,6 +299,7 @@ export function Library({ client, userId }: { client: Backend; userId: string })
       setImportError(
         'This subject has too little space for that file. Remove an unused source or use a smaller file.',
       )
+      feedback('error')
       return
     }
     setBusy(true)
@@ -321,12 +324,14 @@ export function Library({ client, userId }: { client: Backend; userId: string })
         setImportNotice('Text imported. Review it before saving.')
         setOriginalBytes(file.size)
         setKind(file.name.toLowerCase().endsWith('.pdf') ? 'pdf' : 'text')
+        feedback('success')
       }
     } catch (cause) {
       if (alive.current) {
         if (controller.signal.aborted) setImportNotice('Import cancelled. Your text is unchanged.')
         else {
           setImportError(errorMessage(cause))
+          feedback('error')
         }
       }
     } finally {
@@ -337,12 +342,14 @@ export function Library({ client, userId }: { client: Backend; userId: string })
       }
     }
   }
-  async function saveSource(event: FormEvent) {
+  async function saveSource(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!subject || busy) return
+    const feedback = feedbackForAction(event.currentTarget)
     touch({ title: true, content: !textHidden })
     if (!sourceSchema.shape.title.safeParse(title).success) {
       document.getElementById('source-title')?.focus()
+      feedback('error')
       return
     }
     setSaving(true)
@@ -361,6 +368,7 @@ export function Library({ client, userId }: { client: Backend; userId: string })
         }
         touch({ title: true, content: true })
         requestAnimationFrame(() => document.getElementById('source-content')?.focus())
+        feedback('error')
         return
       }
       const body = textHidden ? text : parsed.data.content
@@ -382,6 +390,7 @@ export function Library({ client, userId }: { client: Backend; userId: string })
           }
           setTextHidden(false)
           setSourceConflict(true)
+          feedback('error')
           await refresh()
           return
         }
@@ -403,16 +412,19 @@ export function Library({ client, userId }: { client: Backend; userId: string })
         id: 'library-result',
         duration: 2500,
       })
+      feedback('success')
       await refresh()
     } catch (cause) {
       setFormError(errorMessage(cause))
+      feedback('error')
     } finally {
       setSaving(false)
       setBusy(false)
     }
   }
-  async function confirmRemove() {
+  async function confirmRemove(origin: HTMLButtonElement) {
     if (!remove || busy) return
+    const feedback = feedbackForAction(origin)
     setBusy(true)
     setRemoveError('')
     setError('')
@@ -427,6 +439,7 @@ export function Library({ client, userId }: { client: Backend; userId: string })
         returnTarget.current = 'library-source-' + remove.id
         setRemove(null)
         toast.error('This source changed or was already removed. Review the latest sources.', { id: 'library-result' })
+        feedback('error')
         await refresh()
         return
       }
@@ -437,9 +450,11 @@ export function Library({ client, userId }: { client: Backend; userId: string })
       returnTarget.current = next ? 'library-source-' + next.id : 'library-add-source'
       setRemove(null)
       toast.success('Removed from your library.', { id: 'library-result', duration: 2500 })
+      feedback('success')
       await refresh()
     } catch (cause) {
       setRemoveError(errorMessage(cause) + ' Try removing the source again.')
+      feedback('error')
     } finally {
       setBusy(false)
     }
@@ -851,7 +866,7 @@ export function Library({ client, userId }: { client: Backend; userId: string })
           </DialogHeader>
           <FieldError>{removeError}</FieldError>
           <div className="library-actions">
-            <Button variant="destructive" disabled={busy} onClick={() => void confirmRemove()}>
+            <Button variant="destructive" disabled={busy} onClick={(event) => void confirmRemove(event.currentTarget)}>
               {busy ? 'Removing…' : 'Remove'}
             </Button>
             <Button variant="outline" disabled={busy} onClick={() => setRemove(null)}>

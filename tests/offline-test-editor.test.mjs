@@ -13,7 +13,7 @@ const executable = transformed
   .replace(/export function TestEditor/, 'function TestEditor')
   .replace(/export\s*\{\s*TestEditor\s*\};?/, '')
 
-function harness({ offline = false, draftRequest, publishRequest, existing = false } = {}) {
+function harness({ offline = false, draftRequest, publishRequest, existing = false, invalid = false } = {}) {
   const hooks = []
   let cursor = 0
   let effects = []
@@ -47,9 +47,10 @@ function harness({ offline = false, draftRequest, publishRequest, existing = fal
       readQuestion: text => ({ text }), optionLabels: ['A', 'B', 'C', 'D'],
       formatQuestion: text => text, hasQuestionContent: question => Boolean(question.text.trim()), isQuestionTypeLocked: () => false,
     },
+    '../../lib/field-errors': { collectFieldErrors: () => ({ title: 'Enter a title.' }) },
     './validation': {
       testLimits: { title: 160, questions: 100, question: 4000 }, optionalAttemptCount: () => null,
-      testEditorSchema: () => ({ safeParse: value => ({ success: true, data: { draft: value, recipients: ['student'] } }) }),
+      testEditorSchema: () => ({ safeParse: value => invalid ? { success: false, error: {} } : ({ success: true, data: { draft: value, recipients: ['student'] } }) }),
     },
     './editor-recovery': {
       recoveryKey: (user, key) => user + ':' + key, readRecovery: () => null,
@@ -60,7 +61,14 @@ function harness({ offline = false, draftRequest, publishRequest, existing = fal
       publishTest: async (...args) => { calls.push('publishTest'); return publishRequest?.(...args) },
       errorMessage: error => error.message,
     },
-    '../../lib/haptics': { outcomeFeedback: outcome => calls.push('pulse:' + outcome) },
+    '../../lib/haptics': { feedbackForAction: origin => {
+      const route = window.location.hash
+      let used = false
+      return outcome => {
+        if (!used && origin?.isConnected && window.location.hash === route) calls.push('pulse:' + outcome)
+        used = true
+      }
+    } },
     './batch-assignment': { runBatchAssignment },
     './test-link': { teacherTestPath: () => '/tests/saved' },
   }
@@ -146,10 +154,10 @@ test('connection loss while saving prevents the later publish and refresh steps'
   editor.render({ offline: true })
   complete({ id: 'saved', revision: 1 })
   await pending
-  assert.deepEqual(editor.calls, ['saveDraft'])
+  assert.deepEqual(editor.calls, ['saveDraft', 'pulse:error'])
 })
 
-test('connection loss while publishing prevents refresh and preserves recovery', async () => {
+test('confirmed publication stays successful if the connection drops before refresh', async () => {
   let complete
   let publishing
   const started = new Promise(resolve => { publishing = resolve })
@@ -159,7 +167,8 @@ test('connection loss while publishing prevents refresh and preserves recovery',
   editor.render({ offline: true })
   complete()
   await pending
-  assert.deepEqual(editor.calls, ['saveDraft', 'publishTest'])
+  assert.deepEqual(editor.calls, ['saveDraft', 'publishTest', 'clearRecovery', 'clearRecovery', 'pulse:success'])
+  assert.equal(editor.window.location.hash, '/tests')
 })
 
 test('connection loss during failed save never triggers the conflict roster refresh', async () => {
@@ -169,7 +178,7 @@ test('connection loss during failed save never triggers the conflict roster refr
   editor.render({ offline: true })
   fail(new Error('Connection lost'))
   await pending
-  assert.deepEqual(editor.calls, ['saveDraft'])
+  assert.deepEqual(editor.calls, ['saveDraft', 'pulse:error'])
 })
 
 test('online save and publish preserve their existing network flow', async () => {
@@ -178,7 +187,7 @@ test('online save and publish preserve their existing network flow', async () =>
     await editor.submit(action)
     assert.deepEqual(editor.calls, action === 'publish'
       ? ['saveDraft', 'publishTest', 'clearRecovery', 'clearRecovery', 'pulse:success', 'refresh']
-      : ['saveDraft', 'clearRecovery', 'clearRecovery', 'refresh'])
+      : ['saveDraft', 'clearRecovery', 'clearRecovery', 'pulse:success', 'refresh'])
   }
 })
 
@@ -220,7 +229,7 @@ test('a completed publish cannot pulse after the originating form is removed', a
   assert.deepEqual(editor.calls.filter(call => call.startsWith('pulse:')), [])
 })
 
-test('partial assignment and rejected publication stay quiet', async () => {
+test('partial assignment and rejected publication each signal one error', async () => {
   for (const multiple of [false, true]) {
     const editor = harness({ publishRequest: async (_client, _id, _recipients, draft) => {
       if (!multiple || draft.class_id === 'b') throw new Error('Could not assign')
@@ -228,7 +237,7 @@ test('partial assignment and rejected publication stay quiet', async () => {
     if (multiple) chooseBatches(editor, ['a', 'b'])
     await editor.submit('publish')
     assert.equal(editor.calls.includes('publishTest'), true)
-    assert.deepEqual(editor.calls.filter(call => call.startsWith('pulse:')), [])
+    assert.deepEqual(editor.calls.filter(call => call.startsWith('pulse:')), ['pulse:error'])
   }
 })
 
@@ -277,4 +286,24 @@ test('assignment confirmation names every selected batch and excludes unselected
   chooseBatches(editor, ['a','c'])
   const description = editor.field('confirm-assignment-audience')
   assert.equal(description.props.children[0], 'A, C')
+})
+
+test('editing an invalid form stays quiet until an explicit submit', async () => {
+  const editor = harness({ invalid: true })
+  editor.field('test-title').props.onChange({ target: { value: ' ' } })
+  editor.render()
+  assert.deepEqual(editor.calls, [])
+  await editor.submit('draft')
+  assert.deepEqual(editor.calls, ['pulse:error'])
+})
+
+test('a confirmed draft still succeeds when the phone goes offline', async () => {
+  const result = Promise.withResolvers()
+  const editor = harness({ draftRequest: () => result.promise })
+  const pending = editor.submit('draft')
+  editor.render({ offline: true })
+  result.resolve({ id: 'saved', revision: 1 })
+  await pending
+  assert.deepEqual(editor.calls, ['saveDraft', 'clearRecovery', 'clearRecovery', 'pulse:success'])
+  assert.equal(editor.window.location.hash, '/tests')
 })

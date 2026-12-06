@@ -6,6 +6,7 @@ import './generate-questions.css'
 import { SubjectIcon } from '../../components/subject-icon'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/tooltip'
 import { useOnReturn } from '../../hooks/use-on-return'
+import { feedbackForAction } from '../../lib/haptics'
 import { ProviderLogo } from './provider-logo'
 import { optionLabels, readQuestion } from '../tests/question-text'
 import { Dot } from '../../components/dot'
@@ -77,6 +78,7 @@ export function GenerateQuestions({ client, subject, existing, disabled, onAdd, 
   const [batchStart, setBatchStart] = useState(items.length)
   const [busy, setBusy] = useState(false)
   const active = useRef<AbortController | null>(null)
+  const panel = useRef<HTMLDivElement>(null)
   const remaining = testLimits.questions - existing.length
   const total = requestedCount(count, remaining)
   const reviewing = items.length > 0
@@ -169,6 +171,7 @@ export function GenerateQuestions({ client, subject, existing, disabled, onAdd, 
 
   async function generate() {
     if (active.current || !subjectId || name !== subject || loading || reading || failure || setup || !total || !sourceIds.length) return
+    const feedback = feedbackForAction(panel.current)
     const c = new AbortController()
     active.current = c
     setBusy(true)
@@ -207,9 +210,11 @@ export function GenerateQuestions({ client, subject, existing, disabled, onAdd, 
           setChosen((old) => [...old, ...fresh])
         },
       })
+      if (!c.signal.aborted) feedback('success')
     } catch (e) {
       if (!c.signal.aborted) {
         setError(errorMessage(e))
+        feedback('error')
       }
     } finally {
       if (active.current === c) {
@@ -234,7 +239,6 @@ export function GenerateQuestions({ client, subject, existing, disabled, onAdd, 
   const triggerLabel = items.length
     ? `Review AI questions (${items.length})`
     : 'Generate with AI'
-  const panel = useRef<HTMLDivElement>(null)
   const stopButton = useRef<HTMLButtonElement>(null)
   const wasBusy = useRef(false)
   useEffect(() => {
@@ -643,12 +647,14 @@ export function GenerateQuestions({ client, subject, existing, disabled, onAdd, 
                       <Button
                         type="button"
                         disabled={name !== subject || !chosen.length || chosen.length > remaining}
-                        onClick={() => {
+                        onClick={(event) => {
+                          const feedback = feedbackForAction(event.currentTarget)
                           onAdd(
                             name,
                             items.filter((q) => chosen.includes(q)),
                           )
                           toast.success('Selected questions added. Review them before assigning.')
+                          feedback('success')
                           clear()
                           setOpen(false)
                         }}
