@@ -55,6 +55,7 @@ import { Chip } from '../../components/ui/chip'
 import { formatQuestion, hasQuestionContent, isQuestionTypeLocked, optionLabels, readQuestion } from './question-text'
 import { optionalAttemptCount, testEditorSchema, testLimits } from './validation'
 import './teacher.css'
+import { outcomeFeedback } from '../../lib/haptics'
 import { saveDraft, publishTest, errorMessage } from '../../data/backend'
 import { ArrowRight, Plus, Trash2 } from '../../components/icons'
 import {
@@ -321,6 +322,7 @@ export function TestEditor({
       return
     }
     const editorRoute = window.location.hash
+    const editorForm = event.currentTarget
     const publish =
       event.nativeEvent instanceof SubmitEvent &&
       event.nativeEvent.submitter instanceof HTMLButtonElement &&
@@ -337,6 +339,10 @@ export function TestEditor({
     setSaveAction(publish ? 'publish' : 'draft')
     const notification = toast.loading(publish ? 'Assigning test…' : 'Saving draft…')
     setError('')
+    function reportSaved(message: string) {
+      toast.success(message, { id: notification })
+      if (publish && editorForm.isConnected && window.location.hash === editorRoute) outcomeFeedback('success')
+    }
     try {
       const { recipients } = parsed.data
       const draft = { ...parsed.data.draft, attempt_count: attemptCount }
@@ -383,7 +389,7 @@ export function TestEditor({
         savedSuccessfully.current = true
         clearRecovery(localRecoveryStorage, localKey)
         clearRecovery(localRecoveryStorage, localKey + ':generation')
-        toast.success(publish ? 'Test assigned to ' + batchIds.length + ' batches.' : batchIds.length + ' drafts saved.', { id: notification })
+        reportSaved(publish ? 'Test assigned to ' + batchIds.length + ' batches.' : batchIds.length + ' drafts saved.')
         if (!offlineRef.current) await refresh()
         if (mounted.current && window.location.hash === editorRoute) window.location.hash = '/tests'
         return
@@ -416,7 +422,7 @@ export function TestEditor({
       savedSuccessfully.current = true
       clearRecovery(localRecoveryStorage, localKey)
       clearRecovery(localRecoveryStorage, localKey + ':generation')
-      toast.success(publish ? 'Test assigned.' : 'Draft saved.', { id: notification })
+      reportSaved(publish ? 'Test assigned.' : 'Draft saved.')
       const refreshed = await refresh()
       if (!offlineRef.current && window.location.hash === editorRoute) {
         window.location.hash =

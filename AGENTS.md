@@ -15,6 +15,7 @@ Apply these skills automatically when designing, implementing, debugging or revi
 
 Prefer the version in `.agents/skills/<name>/SKILL.md`. Codex reads that directory and Claude Code uses the links in `.claude/skills/`. Follow `DESIGN.md` and the existing mobile checks.
 
+- For haptics, use `find-haptic-opportunities` to choose meaningful actions and `web-haptics` for implementation guidance. Reuse the shared feedback helper. Keep ordinary taps quiet.
 - Use `better-layout` for responsive structure, `better-typography` for text hierarchy, and `better-ui` for controls and surfaces.
 - Use `better-colors` for semantic tokens and contrast, `better-accessibility` for keyboard and assistive technology, `better-writing` for interface copy, and `better-motion` when motion is part of the task.
 - Use `better-interface` to review an existing screen or flow. Use `build-design` to implement a supplied design reference.
