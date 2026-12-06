@@ -58,11 +58,10 @@ public final class MainActivity extends Activity {
 
     @Override public void onBackPressed() {
         page.evaluateJavascript(
-            "(function(){const dialog=document.querySelector('dialog[open]');" +
-            "if(!dialog)return false;dialog.close();return true;})()",
+            "!document.dispatchEvent(new Event('chalkpost:android-back',{cancelable:true}))",
             new ValueCallback<String>() {
-                @Override public void onReceiveValue(String closed) {
-                    if ("true".equals(closed) || isFinishing() || isDestroyed()) return;
+                @Override public void onReceiveValue(String handled) {
+                    if ("true".equals(handled) || isFinishing() || isDestroyed()) return;
                     if (page.canGoBack()) page.goBack();
                     else MainActivity.super.onBackPressed();
                 }
