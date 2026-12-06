@@ -12,8 +12,9 @@ import '../features/tests/student.css'
 import { workspaceData } from './workspace-data'
 import { studentDashboard } from '../features/tests/student-dashboard'
 import { StudentNotifications } from '../features/tests/student-overview'
+import { isSuperAdmin } from '../../supabase/functions/_shared/super-admin'
 import { SignIn } from '../features/accounts/sign-in'
-import { Activity, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Activity, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { assignmentScope } from '../data/assignment-scope'
 import { clearOfflineClassroom, readOfflineClassroom, updateOfflineClassroom } from '../offline/classroom-cache'
 import { OfflineSettings } from '../offline/offline-settings'
@@ -38,6 +39,11 @@ import { duplicateTestId } from '../features/tests/test-link'
 import { Button } from '../components/ui/button'
 import './shell.css'
 import '../styles/mobile-pills.css'
+
+const AddTeacher = lazy(() => import('../features/admin/add-teacher').then(
+  module => ({ default: module.AddTeacher }),
+  () => ({ default: WorkspacePageError }),
+))
 
 function WorkspacePageError() {
   return <PageState title="Couldn’t open this page" description="Check your connection and reload."
@@ -77,6 +83,11 @@ export function App() {
     description="Reconnect to sign in. Saved classroom data is only available with a session for the same account." /></main>
   if (session === undefined) return <Loading />
   if (!session || !backend) return <SignIn client={backend} />
+  if (isSuperAdmin(session.user)) return (
+    <Suspense fallback={<Loading />}>
+      <AddTeacher key={session.user.id} client={backend} />
+    </Suspense>
+  )
   return (
     <WorkspaceNotifications key={session.user.id}>
       <Workspace
