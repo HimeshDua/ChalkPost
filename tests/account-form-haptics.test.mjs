@@ -101,7 +101,7 @@ function mount(code, props, overrides = {}) {
   }
   render()
   return {
-    pulses,
+    pulses, render,
     find: predicate => nodes(tree).find(predicate)?.props,
     async submit(data) {
       render()
@@ -167,6 +167,35 @@ test('teacher creation gives one error cue when the server cannot confirm the wr
   await form.submit({ ...account, displayName: 'Test teacher' })
   assert.deepEqual(form.pulses, ['error', 'error'])
   assert.match(form.find(node => node.type === 'Notice').children, /server did not confirm creation/)
+})
+
+test('mixed-version teacher form submits the selected picture only when supported', async () => {
+  for (const supported of [undefined, false, true]) {
+    const requests = []
+    const list = { classes: [{ id: classId, name: 'Math' }], ...(supported === undefined ? {} : { supportsTeacherAvatar: supported }) }
+    const client = { functions: { invoke: async (_name, { body }) => {
+      requests.push(body)
+      return { error: null, data: body.action === 'classes' ? list : { ok: true } }
+    } } }
+    const form = mount(addTeacherCode, { client })
+    await settle()
+    form.render()
+    const picture = form.find(node => node.props.children === 'Choose picture')
+    assert.equal(Boolean(picture), supported === true)
+    if (picture) {
+      picture.onClick()
+      form.render()
+      form.find(node => node.type === 'AvatarPicker').onChange('fox')
+      form.render()
+    }
+    form.find(node => node.type === 'Checkbox').onCheckedChange(true)
+    assert.deepEqual(form.pulses, [])
+    await form.submit({ ...account, displayName: 'Test teacher' })
+    assert.equal(requests[1].action, supported ? 'create-with-avatar' : 'create')
+    assert.equal(requests[1].avatarKey, supported ? 'fox' : undefined)
+    assert.equal(form.find(node => node.type === 'Mascot').variant, supported ? 'fox' : 'owl')
+    assert.deepEqual(form.pulses, ['success'])
+  }
 })
 
 test('enrollment gives one error cue then one success cue for a successful retry', async () => {
