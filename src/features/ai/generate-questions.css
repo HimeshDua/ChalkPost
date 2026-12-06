@@ -104,8 +104,6 @@
   min-height: 32px;
   font-size: .8125rem;
 }
-.ai-sharing::-webkit-details-marker { display: none; }
-details[open] > .ai-sharing svg:last-child { transform: rotate(180deg); }
 @media (pointer: coarse) {
   .ai-sharing { min-height: 44px; }
 }

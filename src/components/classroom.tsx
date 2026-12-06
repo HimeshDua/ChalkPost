@@ -121,15 +121,16 @@ export function SelectField({
           className={cn('w-full py-1', selected?.icon && 'gap-2.5')}
           id={errorId + '-select'}
           aria-label={hideLabel ? label : undefined}
+          title={hideLabel ? selected?.name : undefined}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? errorId : undefined}
         >
           {selected?.icon}
           <SelectValue className={selected?.icon ? 'min-w-0 flex-1 text-left' : undefined} placeholder={'Select ' + label.toLowerCase()}>
-            {selected?.triggerLabel}
+            {hideLabel && selected ? <span className="truncate">{selected.name}</span> : selected?.triggerLabel}
           </SelectValue>
         </SelectTrigger>
-        <SelectContent align="start" alignItemWithTrigger={false}>
+        <SelectContent align="start" alignItemWithTrigger={false} className={hideLabel ? 'filter-options' : undefined}>
           <SelectGroup>
             {options.map(item => (
               <SelectItem

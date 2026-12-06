@@ -1,0 +1,22 @@
+summary:has(> .disclosure-caret) { list-style: none; }
+summary:has(> .disclosure-caret)::-webkit-details-marker { display: none; }
+
+.disclosure-caret {
+  flex: none;
+  transform-origin: center;
+  rotate: 0deg;
+}
+.disclosure-caret[data-branch] {
+  rotate: -90deg;
+}
+
+:is(details[open] > summary, [aria-expanded="true"]) > .disclosure-caret {
+  rotate: 180deg;
+}
+[aria-expanded="true"] > .disclosure-caret[data-branch] {
+  rotate: 0deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .disclosure-caret { transition: rotate 160ms cubic-bezier(.2,.7,.2,1); }
+}

@@ -196,6 +196,9 @@
 @container teacher-console (max-width: 27rem) {
   .tc-library .tc-views { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@container teacher-console (max-width: 340px) {
+  .tc-library-tools { grid-template-columns: minmax(0, 1fr); }
+}
 @container teacher-console (max-width: 760px) {
   .tc-library-tools :is(input, [data-slot="select-trigger"]) { min-height: 44px; font-size: 1rem; }
   .tc-views .tc-view { min-height: 44px; }
@@ -1041,8 +1044,6 @@
   .tc-review-page .question-paper-actions button { min-height: 44px; }
 }
 
-.tc-choices summary::-webkit-details-marker { display: none; }
-.tc-choices[open] summary svg { transform: rotate(180deg); }
 .tc-choices summary { margin-block: -10px; padding-block: 10px; }
 .tc-mark-sheet .tc-review-tools {
   display: flex;

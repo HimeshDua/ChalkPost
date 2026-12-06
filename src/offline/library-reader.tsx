@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui/button'
+import { DisclosureCaret } from '../components/disclosure-caret'
 import { offlineClassroomEnabled } from './classroom-cache'
 import { listOfflineLibrary, offlineLibraryTTL, removeOfflineLibrarySource, saveOfflineLibrarySource, type OfflineLibrarySource } from './library-files'
 
@@ -76,9 +77,12 @@ export function OfflineLibrary({ userId }: { userId: string }) {
     {message && <p role={failed ? 'alert' : 'status'} className="wrap-anywhere">{message}</p>}
     <div className="min-w-0 divide-y border-y">{result.files.map(file => <article key={file.id} className="min-w-0 py-4">
       <details className="min-w-0">
-        <summary className="min-h-11 cursor-pointer py-2 wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-4">
-          <span className="font-medium">{file.title}</span>
-          <span className="ms-2 text-sm text-muted-foreground">{file.subject}</span>
+        <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 py-2 wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-4">
+          <span className="min-w-0">
+            <span className="font-medium">{file.title}</span>
+            <span className="ms-2 text-sm text-muted-foreground">{file.subject}</span>
+          </span>
+          <DisclosureCaret />
         </summary>
         <p className="mt-2 text-sm text-muted-foreground">Saved {new Date(file.savedAt).toLocaleDateString()}</p>
         <div className="my-4 max-w-prose whitespace-pre-wrap text-base leading-relaxed wrap-anywhere" dir="auto">{file.content}</div>

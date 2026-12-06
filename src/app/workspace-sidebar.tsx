@@ -4,7 +4,8 @@ import { Menu } from '@base-ui/react/menu'
 import { ChartLineUpIcon } from '@phosphor-icons/react/dist/csr/ChartLineUp'
 import { CaretUpDownIcon } from '@phosphor-icons/react/dist/csr/CaretUpDown'
 import { UserCircleIcon } from '@phosphor-icons/react/dist/csr/UserCircle'
-import { TestPaper, Users, BookOpen, Settings, Moon, ChevronRight, LogOut } from '../components/icons'
+import { TestPaper, Users, BookOpen, Settings, Moon, LogOut } from '../components/icons'
+import { DisclosureCaret } from '../components/disclosure-caret'
 import { ClassAvatar } from '../components/class-avatar'
 import { Mascot } from '../components/mascots'
 import type { Class } from '../domain/classroom'
@@ -90,7 +91,7 @@ export function WorkspaceSidebar({ home, route, teacher, hasAccess, loading, cla
                   <Collapsible.Root key={href} defaultOpen render={<SidebarMenuItem />}>
                     {link}
                     <Collapsible.Trigger render={<SidebarMenuAction className="classes-toggle" aria-label="Show or hide class rosters" />}>
-                      <ChevronRight />
+                      <DisclosureCaret branch />
                     </Collapsible.Trigger>
                     <Collapsible.Panel>
                       <SidebarMenuSub>

@@ -1,4 +1,5 @@
 import { SubjectLabel } from '../../components/subject-icon'
+import { DisclosureCaret } from '../../components/disclosure-caret'
 import { useState } from 'react'
 import { BellIcon } from '@phosphor-icons/react/dist/csr/Bell'
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check'
@@ -51,7 +52,14 @@ export function StudentNotifications({ notifications, studentId }: {
           {!read.has(item.id) && <Button variant="ghost" size="icon" aria-label={'Mark read: ' + item.title + ', ' + item.detail} onClick={() => markRead([item.id])}><CheckIcon aria-hidden /></Button>}
         </li>)}
       </ul> : <p className="student-section-empty">Assignments and approved marks will appear here.</p>}
-      {notifications.length > 5 && <div className="student-section-footer"><Button variant="ghost" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? 'Show fewer notifications' : `Show all ${notifications.length} notifications`}</Button></div>}
+      {notifications.length > 5 && (
+        <div className="student-section-footer">
+          <Button variant="ghost" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            {expanded ? 'Show fewer notifications' : `Show all ${notifications.length} notifications`}
+            <DisclosureCaret />
+          </Button>
+        </div>
+      )}
       <p className="student-notification-note">Read status is saved on this device.</p>
     </Card>
   )

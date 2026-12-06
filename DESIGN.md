@@ -28,6 +28,12 @@ Follow the Cloudflare-inspired action hierarchy. Use solid blue for the main act
 
 Render pages, forms and results in their final position. Avoid entrance slides and fades. Keep functional loading indicators.
 
+### Accordions and disclosures
+
+Open and close content immediately. Keep the same `DisclosureCaret` mounted in the trigger and rotate only that icon. Use 160 ms with `cubic-bezier(.2,.7,.2,1)` in both directions. Change direction instantly when the user prefers reduced motion.
+
+Place the caret directly inside a native `summary` or a button with `aria-expanded`. Use down to up for sections and right to down for sidebar branches. Keep navigation arrows and action icons still.
+
 ## Copy
 
 Use classroom terms. Remove repeated instructions, generic introductions and decorative icons that add no information. Keep useful empty states, errors and recovery actions.

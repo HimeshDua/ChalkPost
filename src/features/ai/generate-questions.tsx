@@ -1,6 +1,6 @@
 import { SparkleIcon } from '@phosphor-icons/react/dist/csr/Sparkle'
 import { ShieldCheckIcon } from '@phosphor-icons/react/dist/csr/ShieldCheck'
-import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown'
+import { DisclosureCaret } from '../../components/disclosure-caret'
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
 import './generate-questions.css'
 import { SubjectIcon } from '../../components/subject-icon'
@@ -500,7 +500,7 @@ export function GenerateQuestions({ client, subject, existing, disabled, onAdd, 
                     </p>
                     <details>
                       <summary className="ai-sharing w-fit cursor-pointer rounded-sm py-1 font-medium text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring">
-                        <ShieldCheckIcon aria-hidden size={16} /> What gets shared? <CaretDownIcon aria-hidden size={13} />
+                        <ShieldCheckIcon aria-hidden size={16} /> What gets shared? <DisclosureCaret size={13} />
                       </summary>
                       <p>
                         ChalkPost sends excerpts from your selected materials, any topic and

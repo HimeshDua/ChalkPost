@@ -105,7 +105,6 @@
 [data-sidebar="sidebar"] .sidebar-account > svg { width: 32px; height: 32px; }
 [data-sidebar="sidebar"] .sidebar-account > .sidebar-account-chevron { width: 16px; height: 16px; }
 [data-sidebar="sidebar"] .classes-toggle { top: 0; inset-inline-end: 0; width: 44px; height: 44px; }
-.classes-toggle[data-panel-open] > svg { rotate: 90deg; }
 [data-sidebar="sidebar"] [data-sidebar="menu-sub-button"] { min-height: 44px; height: auto; padding-block: 8px; border-radius: var(--radius-sm); line-height: 1.5; }
 [data-sidebar="menu-sub-button"] .roster-name { white-space: normal; overflow-wrap: anywhere; }
 .sidebar-account-menu { width: min(15rem, calc(100vw - 32px)); max-height: var(--available-height); overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--popover); color: var(--popover-foreground); padding: 4px; box-shadow: 0 2px 5px #00000008, 0 8px 20px #00000010; outline: none; }

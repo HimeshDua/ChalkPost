@@ -90,6 +90,7 @@ function ReviewRow({
   const [busy, setBusy] = useState<'marks' | 'absence' | null>(null)
   const [error, setError] = useState('')
   const [marksError, setMarksError] = useState('')
+  const [rejectedEdit, setRejectedEdit] = useState('')
   const approved = assignment.approved_marks
   const absent = assignment.absent_at !== null
   const name = student?.display_name ?? 'Student'
@@ -146,6 +147,10 @@ function ReviewRow({
 
   function approve(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (rejectedEdit) {
+      event.currentTarget.querySelector<HTMLInputElement>('input')?.focus()
+      return
+    }
     const parsed = validateMarks(marks)
     if (!parsed.success) {
       event.currentTarget.querySelector<HTMLInputElement>('input')?.focus()
@@ -212,15 +217,16 @@ function ReviewRow({
           </Button>
         ) : (
           <form className="tc-marks-form" onSubmit={approve} noValidate aria-busy={busy !== null}>
-            <Field data-invalid={Boolean(marksError)}>
+            <Field data-invalid={Boolean(rejectedEdit || marksError)}>
               <FieldLabel className="sr-only" htmlFor={`marks-${assignment.student_id}`}>
                 Marks for {name} out of {test.max_marks}, up to two decimal places
               </FieldLabel>
               <div className="tc-score-input">
                 <MarksInput
                   id={`marks-${assignment.student_id}`}
-                  aria-invalid={Boolean(marksError)}
-                  aria-describedby={marksError ? `marks-error-${assignment.student_id}` : undefined}
+                  onRejectedValue={message => setRejectedEdit(message + (marks ? ' Re-enter the score to save.' : ''))}
+                  aria-invalid={Boolean(rejectedEdit || marksError)}
+                  aria-describedby={rejectedEdit || marksError ? `marks-error-${assignment.student_id}` : undefined}
                   type="text"
                   maxLength={32}
                   required
@@ -228,13 +234,15 @@ function ReviewRow({
                   placeholder="—"
                   onChange={(event) => {
                     const value = event.target.value
+                    setRejectedEdit('')
                     setMarks(value)
                     setError('')
                     if (!value) setMarksError('')
                     else if (marksError || Number(value) > test.max_marks) validateMarks(value)
                   }}
                   onBlur={(event) => {
-                    if (event.target.value.trim()) validateMarks(event.target.value)
+                    if (!event.target.value.trim()) setRejectedEdit('')
+                    else if (!rejectedEdit) validateMarks(event.target.value)
                   }}
                   disabled={busy !== null}
                 />
@@ -265,9 +273,9 @@ function ReviewRow({
               </TooltipTrigger>
               <TooltipContent>Mark absent</TooltipContent>
             </Tooltip>
-            {marksError && (
+            {(rejectedEdit || marksError) && (
               <FieldError className="col-span-full text-left text-xs" id={`marks-error-${assignment.student_id}`}>
-                {marksError}
+                {rejectedEdit || marksError}
               </FieldError>
             )}
           </form>
@@ -359,7 +367,7 @@ export function MarksReview({
             <Card className="tc-panel tc-review-list">
               <h2 id="marks-heading" tabIndex={-1} className="sr-only focus:not-sr-only">Student marks</h2>
               <div className="tc-mark-sheet">
-                {bulk && <BulkMarks client={client} assignments={entries} roster={roster} test={test} refresh={refresh} onClose={closeBulk} />}
+                {bulk && <BulkMarks avatars={avatars} client={client} assignments={entries} roster={roster} test={test} refresh={refresh} onClose={closeBulk} />}
                 {!bulk && (all.length > 0 || query || pendingOnly) && (
                   <div className="tc-review-tools">
                     {(all.length > 1 || query) && <div className="relative min-w-0 tc-mark-search">
@@ -440,7 +448,7 @@ export function MarksReview({
               </div>
             </Card>
           </section>
-          <GroupMarks key={test.id} client={client} test={test} assignments={all} roster={roster} refresh={refresh} />
+          <GroupMarks key={test.id} client={client} test={test} assignments={all} avatars={avatars} roster={roster} refresh={refresh} />
         </Tabs.Panel>
         <Tabs.Panel value="questions" keepMounted className="tc-review-paper">
           <QuestionPaper test={test} headingId="review-questions-heading" showAssignedDate={false} formatChoices />
