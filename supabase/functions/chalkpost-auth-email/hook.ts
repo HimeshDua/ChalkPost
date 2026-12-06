@@ -1,9 +1,9 @@
 import { Webhook } from 'standardwebhooks'
-import { deliverEmail, hookError } from './delivery.ts'
+import { deliverEmail, hookError, type Message } from './delivery.ts'
 
 const bodyLimit = 256 * 1024
 
-export async function handle(request: Request, env: (name: string) => string | undefined, fetcher = fetch) {
+export async function handle(request: Request, env: (name: string) => string | undefined, fetcher = fetch, sendSmtp?: (message: Message, user: string, password: string, hookId: string) => Promise<void>) {
   if (request.method !== 'POST') return hookError(405, 'Use POST for Auth email hooks.')
   const secret = env('SEND_EMAIL_HOOK_SECRET')
   let webhook: Webhook
@@ -38,5 +38,5 @@ export async function handle(request: Request, env: (name: string) => string | u
     if (length > bodyLimit) return hookError(413, 'Auth hook payload is too large.')
     return hookError(401, 'Invalid Auth hook signature.')
   }
-  return deliverEmail(event as Parameters<typeof deliverEmail>[0], hookId, env, fetcher)
+  return deliverEmail(event as Parameters<typeof deliverEmail>[0], hookId, env, fetcher, sendSmtp)
 }

@@ -3,7 +3,7 @@ type HookEvent = {
   user?: { id?: string; email?: string }
   email_data?: { email_action_type?: string; token?: string; token_hash?: string; old_email?: string }
 }
-type Message = { to: string; subject: string; text: string }
+export type Message = { to: string; subject: string; text: string }
 
 const notices = new Map([
   ['password_changed_notification', 'Your ChalkPost password changed'],
@@ -32,7 +32,7 @@ async function hasTeacherMembership(id: string, env: Env, fetcher: typeof fetch)
   url.search = new URLSearchParams({ select: 'user_id', user_id: 'eq.' + id, role: 'eq.teacher', limit: '1' }).toString()
   const headers = new Headers({ apikey: key, 'Accept-Profile': 'public' })
   if (!key.startsWith('sb_secret_')) headers.set('Authorization', 'Bearer ' + key)
-  const result = await fetcher(url, { headers, redirect: 'error' })
+  const result = await fetcher(url, { headers, redirect: 'error', signal: AbortSignal.timeout(1000) })
   if (!result.ok) throw new Error('Membership lookup failed')
   const rows: unknown = await result.json()
   if (!Array.isArray(rows)) throw new Error('Unexpected membership response')
@@ -42,7 +42,7 @@ async function hasTeacherMembership(id: string, env: Env, fetcher: typeof fetch)
 }
 
 // Only call after validating the hook signature over the original body.
-export async function deliverEmail(event: HookEvent, hookId: string, env: Env, fetcher = fetch) {
+export async function deliverEmail(event: HookEvent, hookId: string, env: Env, fetcher = fetch, sendSmtp?: (message: Message, user: string, password: string, hookId: string) => Promise<void>) {
   const data = event?.email_data
   const id = event?.user?.id
   const action = data?.email_action_type
@@ -84,6 +84,19 @@ export async function deliverEmail(event: HookEvent, hookId: string, env: Env, f
   } else {
     // ChalkPost disables public signup and has no email-change workflow.
     return hookError(400, 'This Auth email action is not supported by ChalkPost.')
+  }
+
+  const smtpUser = env('GMAIL_SMTP_USER')?.trim()
+  const smtpPassword = env('GMAIL_APP_PASSWORD')?.replace(/\s/g, '')
+  if (smtpUser || smtpPassword) {
+    if (!smtpUser || !/^[^\s@,;<>]+@gmail\.com$/i.test(smtpUser) || !smtpPassword || !sendSmtp) {
+      return hookError(500, 'Auth email delivery is not configured.')
+    }
+    try {
+      await sendSmtp(message, smtpUser, smtpPassword, hookId)
+      return success()
+    } catch { /* SMTP errors can contain recipients and credentials. */ }
+    return hookError(503, 'Auth email delivery is temporarily unavailable.')
   }
 
   const key = env('RESEND_API_KEY')

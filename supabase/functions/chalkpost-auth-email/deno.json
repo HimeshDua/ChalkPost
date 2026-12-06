@@ -1,5 +1,5 @@
 {
-  "imports": { "standardwebhooks": "npm:standardwebhooks@1.0.0" },
+  "imports": { "nodemailer": "npm:nodemailer@10.6.3", "standardwebhooks": "npm:standardwebhooks@1.0.0" },
   "nodeModulesDir": "none",
   "lock": "deno.lock"
 }
