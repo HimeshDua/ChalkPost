@@ -125,7 +125,7 @@ export function ClassTestsTable({ data, tests }: ClassPerformanceProps) {
                 <TableCell role="cell" className="tabular-nums">
                   <span className="class-performance-mobile-label" aria-hidden="true">Average</span>
                   {result.average === null
-                    ? <><span aria-hidden="true">—</span><span className="sr-only">No approved scores</span></>
+                    ? <><span aria-hidden="true" className="class-average-empty">—</span><span aria-hidden="true" className="class-average-note">No scores</span><span className="sr-only">No approved scores</span></>
                     : result.average + '%'}
                 </TableCell>
                 <TableCell role="cell" className="tabular-nums">

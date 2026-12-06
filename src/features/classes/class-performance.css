@@ -108,7 +108,7 @@
 
 .class-performance-test a:active > span,
 .class-performance-review-link:active { text-decoration: underline; }
-.class-performance-mobile-label { display: none; }
+.class-performance-mobile-label, .class-average-note { display: none; }
 
 @media (hover: hover) and (pointer: fine) {
   .class-performance-tests tbody tr:hover { background: light-dark(rgb(0 0 0 / 5%), rgb(0 0 0 / 20%)); }

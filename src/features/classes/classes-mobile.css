@@ -60,6 +60,14 @@
       overflow: hidden;
       clip-path: inset(50%);
     }
-    .class-performance-review-link { text-align: end; white-space: normal; }
+    .class-average-empty { display: none; }
+    .class-average-note { display: inline; font-size: .8125rem; font-weight: 400; color: var(--muted-foreground); }
+    .class-detail .class-performance-tests tbody tr { column-gap: 0; }
+    .class-performance-tests tbody td.tabular-nums { padding: 6px 8px; background: var(--muted); }
+    .class-performance-tests tbody td.tabular-nums:nth-child(2) { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+    .class-performance-tests tbody td.tabular-nums:nth-child(4) { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+    .class-performance-test a { align-items: flex-start; }
+    .class-performance-test .subject-icon { margin-top: 2px; }
+    .class-performance-review-link { text-align: end; white-space: normal; text-decoration: underline; text-underline-offset: 3px; }
   }
 }

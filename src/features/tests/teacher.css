@@ -986,6 +986,13 @@
   padding: 8px 10px 12px;
 }
 .tc-mark-search { flex: 0 1 22rem; }
+@media (width >= 48rem) {
+  @container teacher-console (width > 38rem) {
+    .tc-review-tools > [data-slot="field"] { width: auto; }
+    .tc-review-tools .tc-mark-search { flex-basis: clamp(10rem, 30cqi, 22rem); }
+    .tc-mark-sheet .tc-review-tools { padding: 10px 12px; }
+  }
+}
 .tc-mark-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
 @container teacher-console (max-width: 38rem) {
   .tc-mark-search { flex: 1 0 100%; }
