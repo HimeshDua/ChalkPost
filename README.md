@@ -14,7 +14,7 @@
 | Duplicate a test or reuse questions from saved tests in the same subject | See how many questions to attempt |
 | Assign to a class or selected students | Submit an overall score for teacher review |
 | Approve marks individually or in bulk and record absences | Track pending marks, recent results and subject trends |
-| Review class performance and export Excel-compatible CSV or print to PDF | Read assignment and approval notifications inside the app |
+| Review class performance and download results as PDF or Excel-compatible CSV | Read assignment and approval notifications inside the app |
 
 For a five-question paper, choose **Any 4 of 5** to let students skip one question. Set the total marks for the four attempted questions. The teacher still reviews one overall score.
 
@@ -68,7 +68,7 @@ Run `npm run typecheck` and the relevant files under `tests/` with `node --exper
 ## Use Supabase Free
 
 1. Create a Supabase project on the Free plan. In its SQL Editor, apply the files in `supabase/migrations` in filename order, once per migration.
-2. Disable public sign-up in Supabase Authentication. Create the initial teacher account in the dashboard. Teachers can add new student accounts from Classes. Give each student an individual account and issue credentials privately. Use separate teacher and student accounts.
+2. Disable public sign-up in Supabase Authentication. Set the minimum password length to 12 and enable **Require current password** before serving the app. Profile changes rely on Auth enforcing `current_password`. Keep nonce-based reauthentication off until the app supports that flow. Enable leaked-password protection when the plan supports it. Create the initial teacher account in the dashboard. Teachers can add new student accounts from Classes. Give each student an individual account and issue credentials privately. Use separate teacher and student accounts.
 3. Add the actual classes and memberships in the SQL Editor. Use account IDs from **Authentication → Users**. Repeat the membership insert for each teacher. Only add student memberships manually for accounts you have already verified.
 
 ```sql

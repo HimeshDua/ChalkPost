@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { useWorkspaceToast } from '../../components/workspace-notifications'
 import { Notice } from '../../components/classroom'
-import { Button } from '../../components/ui/button'
+import { KeyIcon } from '@phosphor-icons/react/dist/csr/Key'
+import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple'
+import { AccountDialog } from '../accounts/account-dialog'
 import { Input } from '../../components/ui/input'
 import {
   errorMessage,
@@ -9,7 +11,7 @@ import {
   resetClassStudentPassword,
   type Backend,
 } from '../../data/backend'
-import { Field, FieldGroup, FieldLabel, FieldError } from '../../components/ui/field'
+import { Field, FieldDescription, FieldLabel, FieldError } from '../../components/ui/field'
 import { PasswordFields } from '../accounts/password-fields'
 import { collectFieldErrors, type FieldErrors } from '../../lib/field-errors'
 import { accountLimits, passwordResetSchema, studentNameSchema } from '../accounts/validation'
@@ -82,68 +84,54 @@ export function StudentEditor({
   }
 
   return (
-    <form className="people-inline-form" onSubmit={save} noValidate>
-      <div className="people-inline-heading">
-        <h3>{mode === 'name' ? 'Edit display name' : 'Set a new password'}</h3>
-        <p>
-          {mode === 'name'
-            ? 'The login username stays the same.'
-            : `Use at least ${accountLimits.passwordMin} characters and share the password privately.`}
-        </p>
-      </div>
-      <FieldGroup>
-        {mode === 'name' ? (
-          <Field data-invalid={Boolean(fieldErrors.name)} data-disabled={busy}>
-            <FieldLabel htmlFor={'student-name-' + studentId}>Display name</FieldLabel>
-            <Input
-              id={'student-name-' + studentId}
-              name="name"
-              aria-invalid={Boolean(fieldErrors.name)}
-              aria-describedby={fieldErrors.name ? 'name-error-' + studentId : undefined}
-              onChange={(event) => {
-                setMessage(null)
-                const parsed = studentNameSchema.safeParse({ name: event.target.value })
-                setFieldErrors(parsed.success ? {} : collectFieldErrors(parsed.error))
-              }}
-              defaultValue={studentName}
-              maxLength={accountLimits.name}
-              required
-              disabled={busy}
-              autoFocus
-            />
-            {fieldErrors.name && (
-              <FieldError id={`name-error-${studentId}`}>{fieldErrors.name}</FieldError>
-            )}
-          </Field>
-        ) : (
-          <PasswordFields
-            busy={busy}
-            errors={fieldErrors}
-            clear={() => {
-              setFieldErrors({})
+    <AccountDialog
+      title={mode === 'name' ? 'Edit name' : 'Reset password'}
+      description={studentName}
+      icon={mode === 'name' ? <PencilSimpleIcon size={20} /> : <KeyIcon size={20} />}
+      submitLabel={mode === 'name' ? 'Save name' : 'Reset password'}
+      busy={busy}
+      onSubmit={save}
+      onClose={() => onClose(mode)}
+    >
+      {mode === 'name' ? (
+        <Field data-invalid={Boolean(fieldErrors.name)} data-disabled={busy}>
+          <FieldLabel htmlFor={'student-name-' + studentId}>Display name</FieldLabel>
+          <Input
+            id={'student-name-' + studentId}
+            name="name"
+            aria-invalid={Boolean(fieldErrors.name)}
+            aria-describedby={fieldErrors.name ? 'name-error-' + studentId : 'name-hint-' + studentId}
+            onChange={(event) => {
               setMessage(null)
+              const parsed = studentNameSchema.safeParse({ name: event.target.value })
+              setFieldErrors(parsed.success ? {} : collectFieldErrors(parsed.error))
             }}
+            defaultValue={studentName}
+            maxLength={accountLimits.name}
+            required
+            disabled={busy}
           />
-        )}
-      </FieldGroup>
-      {message && <Notice error>{message}</Notice>}
-      <div className="people-actions">
-        <Button type="submit" disabled={busy}>
-          {busy ? 'Saving…' : mode === 'name' ? 'Save name' : 'Set new password'}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={busy}
-          onClick={() => {
+          <FieldDescription id={'name-hint-' + studentId} className="text-xs">The login email stays the same.</FieldDescription>
+          {fieldErrors.name && (
+            <FieldError id={`name-error-${studentId}`}>{fieldErrors.name}</FieldError>
+          )}
+        </Field>
+      ) : (
+        <PasswordFields
+          busy={busy}
+          errors={fieldErrors}
+          clear={() => {
+            setFieldErrors({})
             setMessage(null)
-            onClose(mode)
           }}
-        >
-          Cancel
-        </Button>
-      </div>
-    </form>
+        />
+      )}
+      {mode === 'password' && (
+        <p className="text-xs leading-5 text-muted-foreground">
+          The old password will stop working. Share the new one privately.
+        </p>
+      )}
+      {message && <Notice error>{message}</Notice>}
+    </AccountDialog>
   )
 }

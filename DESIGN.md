@@ -14,6 +14,8 @@ Give each task one main surface. Use the shared metric strip for related counts.
 
 Use Inter. Set body text at 14–16px, metric labels at 13px and section headings at 16–18px. Use the shared page heading scale. Use tabular figures for marks. Keep editable mobile fields at 16px or larger.
 
+Use foreground text for names, headings, grades and counts. Use muted foreground for supporting text. Emphasize important values with weight or a neutral chip. Reserve primary-colored text for links where color helps identify an action.
+
 ## Surfaces and controls
 
 Never put dots in chips, pills or badges. Use the shared text-only Chip for status labels and categories. Use a number for counts.

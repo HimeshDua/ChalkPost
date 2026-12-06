@@ -25,6 +25,8 @@ test('provider settings use verified teacher identity and never return key mater
     if (url.pathname === '/auth/v1/user') {
       assert.equal(request.headers.get('authorization'), 'Bearer caller-token')
       if (mode === 'invalid') return Response.json({ error_code: 'bad_jwt' }, { status: 401 })
+      if (mode === 'auth-unavailable') return Response.json({ message: 'Unavailable' }, { status: 503 })
+      if (mode === 'auth-rate-limited') return Response.json({ code: 'over_request_rate_limit' }, { status: 429 })
       return Response.json({ id: teacher, is_anonymous: mode === 'anonymous' })
     }
     if (url.pathname === '/rest/v1/memberships') {
@@ -79,6 +81,12 @@ test('provider settings use verified teacher identity and never return key mater
     mode = current
     await run(status)
     assert.equal(calls.some((path) => path.includes('/rpc/')), false)
+  }
+  for (const current of ['auth-unavailable', 'auth-rate-limited']) {
+    mode = current
+    const result = await run(503, { action: 'status' })
+    assert.equal(result.error, 'Could not verify your session. Try again shortly.')
+    assert.deepEqual(calls, ['/auth/v1/user'])
   }
   mode = 'ok'
   for (const action of [['test'], ['save'], {}, null, 'unknown']) {

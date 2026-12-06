@@ -1,3 +1,4 @@
+import { SubjectIcon, SubjectLabel } from '../../components/subject-icon'
 import { MarksInput } from './marks-input'
 import { studentDashboard } from './student-dashboard'
 import { StudentOverview } from './student-overview'
@@ -6,7 +7,7 @@ import { Dot } from '../../components/dot'
 import { useWorkspaceToast } from '../../components/workspace-notifications'
 import { sharedLabel } from '../../domain/classroom'
 import { studentTestPath } from './test-link'
-import { marksSchema } from './validation'
+import { marksValidator } from './validation'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import {
@@ -182,7 +183,7 @@ export function StudentTests({
                     >
                       <span className="people-class-name">
                         <span className="people-resource-icon">
-                          <ClipboardList size={18} />
+                          <SubjectIcon subject={test.subject} />
                         </span>
                         <span className="people-test-name">
                           <strong>{test.title}</strong>
@@ -243,25 +244,13 @@ export function StudentTest({
   const result =
     approved === null ? null : gradeResult(approved, test.max_marks)
 
-  function validateMarks(value: string) {
-    const parsed = marksSchema(test.max_marks).safeParse(value)
-    setMarksError(
-      parsed.success
-        ? ''
-        : (parsed.error.issues[0]?.message ?? 'Enter valid marks.'),
-    )
-  }
+  const validateMarks = marksValidator(test.max_marks, setMarksError)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
-    const parsed = marksSchema(test.max_marks).safeParse(
+    const parsed = validateMarks(
       new FormData(event.currentTarget).get('marks'),
-    )
-    setMarksError(
-      parsed.success
-        ? ''
-        : (parsed.error.issues[0]?.message ?? 'Enter valid marks.'),
     )
     if (!parsed.success) {
       event.currentTarget.querySelector<HTMLInputElement>('input')?.focus()
@@ -287,7 +276,7 @@ export function StudentTest({
     <div className="people-page student-workspace student-detail">
       <PageHeader
         title={test.title}
-        description={`${test.subject} · ${test.max_marks} total marks`}
+        description={<><SubjectLabel subject={test.subject} /> · {test.max_marks} total marks</>}
         action={<Status label={status} />}
       />
       <div

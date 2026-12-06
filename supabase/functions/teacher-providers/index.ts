@@ -1,4 +1,4 @@
-import { createClient } from 'npm:@supabase/supabase-js@2.120.0'
+import { createClient, isAuthRetryableFetchError } from 'npm:@supabase/supabase-js@2.120.0'
 import { corsHeaders } from 'npm:@supabase/supabase-js@2.120.0/cors'
 import { configured, selectedModels, teacherKeys, writeKey } from '../_shared/teacher-keys.ts'
 import { providers, providerConfig } from '../_shared/provider-config.ts'
@@ -33,8 +33,11 @@ Deno.serve(async (request) => {
     })
     const {
       data: { user },
+      error: authError,
     } = await client.auth.getUser(authorization.slice(7))
-    if (!user || user.is_anonymous) return fail('Sign in again.', 401)
+    if (isAuthRetryableFetchError(authError) || authError?.status === 429)
+      return fail('Could not verify your session. Try again shortly.', 503)
+    if (authError || !user || user.is_anonymous) return fail('Sign in again.', 401)
     const { data, error } = await client
       .from('memberships')
       .select('role')

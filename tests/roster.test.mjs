@@ -1,6 +1,6 @@
 import { deepEqual, equal } from 'node:assert/strict'
 import { test } from 'node:test'
-import { rosterPage } from '../src/features/classes/roster.ts'
+import { classStudentCounts, rosterPage } from '../src/features/classes/roster.ts'
 
 const student = (id, name) => ({
   class_id: 'class',
@@ -26,8 +26,7 @@ const assignment = (id, fields = {}) => ({
 const inputs = {
   students: [],
   studentLogins: new Map(),
-  assignments: [],
-  assignedTests: new Set(['published']),
+  countsByStudent: new Map(),
   search: '',
   filter: 'all',
   page: 1,
@@ -66,16 +65,33 @@ test('roster filters use assignments from the published class tests', () => {
     assignment('other-class', { test_id: 'other-class-test', submitted_marks: 3 }),
     assignment('draft', { test_id: 'draft-test', submitted_marks: 3 }),
   ]
-  const assignedTests = new Set(['published', 'second-published'])
+  const countsByStudent = classStudentCounts(assignments, [{ id: 'published', max_marks: 20 }, { id: 'second-published', max_marks: 80 }])
+  deepEqual(countsByStudent.get('pending'), { assigned: 2, pending: 1, overall: null })
+  deepEqual(countsByStudent.get('absent'), { assigned: 1, pending: 0, overall: null })
+  deepEqual(countsByStudent.get('approved').overall, { percentage: 0, grade: 'U' })
+  equal(countsByStudent.has('other-class'), false)
 
   for (const [filter, expected] of [
     ['pending', ['pending']],
     ['assigned', ['pending', 'approved', 'absent', 'open']],
     ['unassigned', ['other-class', 'draft']],
   ]) {
-    const result = rosterPage({ ...inputs, students, assignments, assignedTests, filter })
+    const result = rosterPage({ ...inputs, students, countsByStudent, filter })
     deepEqual(result.rows.map((row) => row.user_id), expected)
   }
+})
+
+test('roster grades use approved points from this class only', () => {
+  const rows = [
+    assignment('a', { approved_marks: 20 }),
+    assignment('a', { test_id: 'second', approved_marks: 60 }),
+    assignment('a', { test_id: 'absent', approved_marks: 12, absent_at: 'today' }),
+    assignment('a', { test_id: 'pending', submitted_marks: 8 }),
+    assignment('a', { test_id: 'another-class', approved_marks: 0 }),
+  ]
+  const tests = [['published', 20], ['second', 80], ['absent', 20], ['pending', 10]]
+    .map(([id, max_marks]) => ({ id, max_marks }))
+  deepEqual(classStudentCounts(rows, tests).get('a').overall, { percentage: 80, grade: 'B+' })
 })
 
 test('pagination sorts before slicing and clamps the requested page', () => {

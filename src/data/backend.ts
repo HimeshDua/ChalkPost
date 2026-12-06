@@ -1,5 +1,6 @@
+import { loadPages } from './load-pages'
 import { createClient, FunctionsHttpError } from '@supabase/supabase-js'
-import type { Assignment, ClassroomData, Draft, Test } from '../domain/classroom'
+import type { Assignment, Draft, StudentLogin } from '../domain/classroom'
 
 import type { Database } from './database.types'
 
@@ -7,80 +8,6 @@ const url: string | undefined = import.meta.env.VITE_SUPABASE_URL
 const key: string | undefined = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 export const backend = url && key ? createClient<Database>(url, key) : null
 export type Backend = NonNullable<typeof backend>
-
-export async function verifyCurrentPassword(client: Backend, password: string) {
-  const { data: { user } } = await client.auth.getUser()
-  if (!url || !key || !user?.email) return false
-  // Keep verification separate so it cannot replace the active classroom session.
-  const verifier = createClient(url, key, {
-    auth: {
-      storageKey: 'chalkpost-password-check',
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-    },
-  })
-  const result = await verifier.auth.signInWithPassword({ email: user.email, password })
-  if (result.error || !result.data.session) return false
-  try {
-    return result.data.user.id === user.id
-  } finally {
-    await verifier.auth.signOut({ scope: 'local' })
-  }
-}
-
-async function loadPages<Row>(
-  query: (
-    from: number,
-    to: number,
-  ) => PromiseLike<{
-    data: Row[] | null
-    error: unknown
-  }>,
-) {
-  const size = 500
-  const rows: Row[] = []
-  for (let from = 0; ; from += size) {
-    const { data, error } = await query(from, from + size - 1)
-    if (error) throw error
-    rows.push(...(data ?? []))
-    if (!data || data.length < size) return rows
-  }
-}
-
-export async function loadClassroom(client: Backend): Promise<ClassroomData> {
-  const [classes, memberships, profiles, tests, assignments] = await Promise.all([
-    client.from('classes').select('*').order('name'),
-    client.from('memberships').select('*').order('display_name'),
-    client.from('profiles').select('*'),
-    loadPages<Test>((from, to) =>
-      client
-        .from('tests')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .order('id')
-        .range(from, to),
-    ),
-    loadPages<Assignment>((from, to) =>
-      client.from('assignments').select('*').order('test_id').order('student_id').range(from, to),
-    ),
-  ])
-  const error = classes.error ?? memberships.error ?? profiles.error
-  if (error) throw error
-  const profileNames = new Map(profiles.data?.map(profile => [profile.user_id, profile.display_name]))
-  return {
-    classes: classes.data ?? [],
-    memberships: (memberships.data ?? [])
-      .map(member => ({
-        ...member,
-        display_name: profileNames.get(member.user_id) ?? member.display_name,
-      }))
-      .sort((first, second) => first.display_name.localeCompare(second.display_name)),
-    profiles: profiles.data ?? [],
-    tests: tests.map(test => ({ ...test, attempt_count: test.attempt_count ?? null })),
-    assignments,
-  }
-}
 
 function testContent(draft: Draft) {
   return {
@@ -98,10 +25,12 @@ export async function saveDraft(
   draft: Draft,
   recipients: string[] | null,
   expectedRecipients: string[] | null,
+  expectedRevision: number | null,
 ) {
   const { data, error } = await client.rpc('save_test', {
     p_student_ids: recipients,
     p_expected_student_ids: expectedRecipients,
+    p_expected_revision: expectedRevision,
     p_test_id: id,
     p_class_id: draft.class_id,
     ...testContent(draft),
@@ -110,10 +39,11 @@ export async function saveDraft(
   return data
 }
 
-export async function publishTest(client: Backend, id: string, students: string[] | null, draft: Draft) {
+export async function publishTest(client: Backend, id: string, students: string[] | null, draft: Draft, revision: number) {
   const { error } = await client.rpc('publish_test', {
     p_test_id: id,
     p_student_ids: students,
+    p_expected_revision: revision,
     ...testContent(draft),
   })
   if (error) throw error
@@ -172,10 +102,12 @@ export async function renameClassStudent(
   if (error) throw error
 }
 
-export async function listClassStudentLogins(client: Backend, classId: string) {
-  const { data, error } = await client.rpc('list_class_student_logins', { p_class_id: classId })
-  if (error) throw error
-  return data
+export function listClassStudentLogins(client: Backend, classId: string, signal?: AbortSignal, studentId?: string) {
+  return loadPages<StudentLogin>((from, to) => {
+    const query = client.rpc('list_class_student_logins', { p_class_id: classId, p_student_id: studentId })
+      .order('student_id').range(from, to)
+    return signal ? query.abortSignal(signal) : query
+  }, signal)
 }
 
 export async function resetClassStudentPassword(

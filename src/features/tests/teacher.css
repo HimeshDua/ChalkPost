@@ -38,22 +38,105 @@
   gap: 12px;
 }
 .tc-panel.tc-library { border-radius: var(--radius); }
+.tc-results-overview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 16px;
+  padding: 4px;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 5px);
+}
+.tc-results-overview > div {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 14px 18px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+  overflow-wrap: anywhere;
+}
+.tc-results-overview dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: .8125rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.tc-results-overview dt svg { flex: none; width: 17px; height: 17px; }
+.tc-results-overview dt button { padding: 5px; margin: -5px; cursor: help; }
+.tc-results-overview dd { font-size: 1.5rem; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tc-results-overview dd span { font-size: .875rem; font-weight: 400; color: var(--muted-foreground); }
+.tc-results-overview dd button { color: var(--tc-link); cursor: pointer; }
+.tc-results-overview dd button::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius); }
+.tc-results-overview dd button:focus-visible::after { outline: 2px solid var(--ring); }
+.tc-results-overview dd button svg { position: absolute; right: 16px; top: calc(50% - 9px); width: 18px; height: 18px; }
+.tc-results-overview > div:has(dd button:hover) { border-color: var(--tc-link); }
+.tc-results-overview > div:has(.tc-review-ring) { padding-right: 70px; }
+.tc-review-ring { position: absolute; right: 16px; top: calc(50% - 20px); width: 40px; }
+.tc-review-ring circle { fill: none; stroke: var(--muted); stroke-width: 4; }
+.tc-review-ring circle + circle { stroke: var(--tc-link); }
+@container teacher-console (max-width: 42rem) {
+  .tc-results-overview > div, .tc-results-overview > div:has(.tc-review-ring) { padding: 12px 8px; }
+  .tc-results-overview dt { font-size: .75rem; gap: 3px; }
+  .tc-results-overview dt > svg, .tc-review-ring { display: none; }
+  .tc-results-overview dd { font-size: 1.25rem; }
+  .tc-results-overview dd span { font-size: .75rem; }
+  .tc-results-overview dd button svg { top: auto; bottom: 16px; right: 6px; width: 14px; height: 14px; }
+}
+@container teacher-console (max-width: 21rem) {
+  .tc-results-overview { grid-template-columns: 1fr; }
+  .tc-results-overview > div { flex-direction: row; align-items: center; padding-inline: 12px; }
+  .tc-results-overview dd button { padding-right: 20px; }
+}
+.tc-tests-page .tc-library {
+  padding: 4px;
+  border-radius: calc(var(--radius) + 5px);
+  background: var(--muted);
+}
+.tc-class-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  vertical-align: middle;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tc-class-label .roster-avatar { width: 24px; height: 24px; flex: none; }
+.tc-test-meta-mobile .tc-class-label { gap: 5px; }
+.tc-test-meta-mobile .roster-avatar { width: 16px; height: 16px; }
+.tc-library-results {
+  min-width: 0;
+  overflow: clip;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+}
 .tc-library-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 16px 18px 8px;
+  gap: 12px;
+  padding: 8px;
 }
-.tc-library-header [data-slot="card-title"] { font-weight: 620; }
 .tc-library-tools {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 11rem);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 9rem) auto;
+  align-items: center;
   gap: 8px;
-  width: min(100%, 30rem);
+  width: min(55%, 35rem);
+  min-width: 0;
 }
-.tc-library-tools label, .tc-library-class { position: relative; min-width: 0; }
-.tc-library-tools label > svg, .tc-library-class > svg {
+.tc-library-tools label { position: relative; min-width: 0; }
+.tc-library-tools label > svg {
   position: absolute;
   z-index: 1;
   top: 50%;
@@ -62,51 +145,63 @@
   color: var(--tc-muted);
   pointer-events: none;
 }
-.tc-library-class [data-slot="native-select-wrapper"] { width: 100%; }
-.tc-library-tools :is(input, select) {
-  height: 34px;
+.tc-library-tools input {
+  height: 36px;
   padding-inline-start: 32px;
   border-radius: var(--radius-sm);
   text-overflow: ellipsis;
 }
+.tc-library-tools :is(input, [data-slot="select-trigger"]) { background: var(--card); }
+.tc-tests-page .tc-library-header { padding: 10px; }
 .tc-library .tc-views {
-  width: 100%;
   flex-wrap: wrap;
-  gap: 0 16px;
-  padding-inline: 18px;
+  gap: 4px;
+  min-width: 0;
 }
 .tc-views .tc-view {
   height: auto;
-  min-height: 42px;
-  padding: 8px 2px;
+  min-height: 36px;
+  padding: 6px 10px;
   gap: 7px;
-  border-radius: 0;
-  border-bottom: 2px solid transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
   color: var(--tc-muted);
   font-size: .8125rem;
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
 }
-.tc-views .tc-view:hover { color: var(--foreground); background: transparent; }
+.tc-views .tc-view:hover { color: var(--foreground); background: var(--background); }
 .tc-views .tc-view[aria-pressed="true"] {
-  border-color: var(--tc-link);
-  background: transparent;
+  border-color: var(--border);
+  background: var(--card);
   color: var(--foreground);
   font-weight: 600;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
 }
 .tc-view[aria-pressed="true"] span {
   color: var(--tc-link);
-  background: color-mix(in oklch, var(--tc-link) 10%, var(--card));
+  background: var(--selection);
 }
-@container teacher-console (max-width: 42rem) {
-  .tc-library-header { flex-direction: column; align-items: stretch; gap: 12px; padding-inline: 14px; }
+@container teacher-console (max-width: 64rem) {
+  .tc-library-header { flex-direction: column; align-items: stretch; gap: 10px; }
   .tc-library-tools { width: 100%; }
 }
-@container teacher-console (max-width: 29rem) {
-  .tc-library-tools { grid-template-columns: minmax(0, 1fr); }
-  .tc-library .tc-views { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px 14px 12px; }
-  .tc-views .tc-view { min-height: 44px; white-space: normal; overflow-wrap: anywhere; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+@container teacher-console (max-width: 32rem) {
+  .tc-library-tools { grid-template-columns: minmax(0, 1fr) auto; }
+  .tc-library-tools label { grid-column: 1 / -1; }
+  .tc-library-tools > a { min-height: 44px; }
+  .tc-library .tc-views { display: grid; width: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tc-views .tc-view { min-height: 44px; padding-inline: 4px; overflow-wrap: anywhere; }
+}
+@container teacher-console (max-width: 27rem) {
+  .tc-library .tc-views { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container teacher-console (max-width: 760px) {
+  .tc-library-tools :is(input, [data-slot="select-trigger"]) { min-height: 44px; font-size: 1rem; }
+  .tc-views .tc-view { min-height: 44px; }
 }
 @media (any-pointer: coarse) {
-  .tc-library-tools :is(input, select), .tc-views .tc-view { min-height: 44px; }
+  .tc-library-tools :is(input, [data-slot="select-trigger"]), .tc-views .tc-view { min-height: 44px; }
 }
 
 .tc-toolbar {
@@ -137,7 +232,7 @@
 .tc-table-footer {
   padding: 12px 16px;
   border-block-start: 1px solid var(--tc-rule);
-  background: color-mix(in oklch, var(--tc-subtle) 55%, var(--tc-paper));
+  background: color-mix(in oklab, var(--tc-subtle) 55%, var(--tc-paper));
   border-radius: 0 0 var(--radius-xl) var(--radius-xl);
   color: var(--tc-muted);
   font-size: 12px;
@@ -272,10 +367,6 @@
   align-items: start;
   gap: 16px;
 }
-.tc-editor-page {
-  max-width: 1180px;
-  margin-inline: auto;
-}
 .tc-editor-page .page-heading {
   margin-block-end: 16px;
 }
@@ -355,7 +446,7 @@
   gap: 8px;
   padding: 12px 16px;
   border-block-start: 1px solid var(--tc-rule);
-  background: color-mix(in oklch, var(--tc-subtle) 55%, var(--tc-paper));
+  background: color-mix(in oklab, var(--tc-subtle) 55%, var(--tc-paper));
   border-radius: 0 0 var(--radius-xl) var(--radius-xl);
 }
 .tc-editor-actions {
@@ -480,8 +571,9 @@
   cursor: pointer;
 }
 @media (hover: hover) {
-  .tc-student-checklist > :is([data-slot="field"], .tc-student-choice):hover [data-slot="field-label"] {
-    color: var(--link);
+  .tc-student-checklist > :is([data-slot="field"], .tc-student-choice):hover {
+    background: color-mix(in oklab, var(--foreground) 5%, transparent);
+    border-radius: var(--radius-sm);
   }
 }
 @media (pointer: coarse) {
@@ -613,7 +705,6 @@
   text-align: end;
 }
 .tc-review-page {
-  max-width: 72rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
@@ -627,15 +718,16 @@
   gap: 12px;
 }
 .tc-review-main {
-  /* Size the marks controls against their own column. */
   container: teacher-console / inline-size;
 }
-@container teacher-console (min-width: 56rem) {
-  .tc-review-layout {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    gap: 20px;
-  }
+.tc-review-layout > [role="tabpanel"][hidden] { display: none; }
+.tc-review-layout .class-record-tabs {
+  padding-inline: 0;
+  gap: clamp(10px, 3vw, 22px);
+  flex-wrap: wrap;
+  font-size: .875rem;
 }
+.tc-review-paper { display: grid; min-width: 0; gap: 12px; }
 .tc-review-page h1 { font-size: 1.375rem; }
 .tc-review-page .tc-review-title {
   max-inline-size: 48ch;
@@ -670,18 +762,6 @@
 .tc-review-page .page-heading {
   margin-block-end: 0;
 }
-.tc-review-tools {
-  border-top: 1px solid var(--tc-rule);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px 20px;
-  padding: 12px 16px;
-}
-@container teacher-console (max-width: 400px) {
-  .tc-review-tools { grid-template-columns: minmax(0, 1fr); }
-}
-
 @container teacher-console (max-width: 760px) {
   .tc-page .heading-row {
     flex-wrap: wrap;
@@ -720,9 +800,22 @@
   .tc-test-marks {
     display: none;
   }
-  .tc-test-meta-mobile {
-    display: inline;
+  .tc-library .tc-table .tc-test-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px 12px;
+    margin-top: 5px;
+    line-height: 1.5;
   }
+  .tc-test-meta-mobile {
+    display: inline-flex;
+    min-width: 0;
+    max-width: 100%;
+    align-items: center;
+  }
+  .tc-test-meta .subject-label { gap: 5px; }
+  .tc-test-meta .subject-icon { width: 18px; height: 18px; }
 }
 
 @container teacher-console (max-width: 440px) {
@@ -802,4 +895,169 @@
 .tc-student-choice > [data-slot="field"] {
   flex: 1;
   min-width: 0;
+}
+
+/* The muted frame groups the heading, editable surface and actions. */
+.tc-editor-page .tc-panel {
+  padding: 4px;
+  border-radius: calc(var(--radius) + 5px);
+  background: var(--muted);
+}
+.tc-editor-page .tc-panel-heading {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 0;
+}
+.tc-editor-page .tc-panel-heading [data-slot="card-title"] {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.tc-editor-page :is(.tc-panel-body, .tc-question-editor, .tc-panel-footer) {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.tc-editor-page .tc-panel-body { padding: 16px; gap: 16px; }
+.tc-editor-side .tc-panel-body {
+  border-bottom: 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+.tc-editor-page .tc-panel-footer {
+  padding: 12px;
+  background: color-mix(in oklab, var(--card) 80%, var(--muted));
+}
+.tc-editor-side .tc-editor-actions { border-radius: 0 0 var(--radius) var(--radius); }
+.tc-editor-main { gap: 16px; }
+.tc-editor-page .tc-question-editors { padding: 0; }
+.tc-question-editors .tc-attempt-setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 11rem;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 6px 12px 12px;
+}
+.tc-attempt-setting [data-slot="select-trigger"] {
+  width: 100%;
+  background: var(--card);
+}
+@container teacher-console (max-width: 860px) {
+  .tc-question-editors .tc-attempt-setting { padding-inline: 8px; }
+}
+@container teacher-console (max-width: 25rem) {
+  .tc-question-editors .tc-attempt-setting { grid-template-columns: minmax(0, 1fr); }
+}
+.tc-editor-page .tc-question-editors > [data-slot="field-group"] { gap: 8px; }
+.tc-editor-page .tc-question-heading {
+  padding: 10px 12px 0;
+  background: transparent;
+  border: 0;
+  flex-wrap: wrap;
+}
+.tc-question-heading .tc-remove-question.invisible { display: none; }
+.tc-question-heading .tc-question-type { flex: 0 1 10.5rem; min-width: min(100%, 8rem); }
+.tc-editor-page .tc-question-body { padding: 12px; }
+.tc-editor-page .tc-question-editor textarea[data-slot="textarea"] {
+  min-height: 5.25rem;
+  line-height: 1.5;
+}
+.tc-editor-page .tc-question-footer { margin-top: 4px; }
+.tc-editor-page .tc-editor-actions > button { flex: 1 1 7rem; min-height: 40px; }
+.tc-editor-page .tc-assignment-jump { display: none; }
+.tc-editor-page #assignment-heading { scroll-margin-top: calc(var(--bar, 60px) + 20px); }
+.tc-editor-side [data-slot="radio-group"] { gap: 6px; }
+.tc-editor-side [data-slot="radio-group"] > [data-slot="field"] {
+  position: relative;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0 12px;
+}
+.tc-editor-side [data-slot="radio-group"] > [data-slot="field"]:has([aria-checked="true"]) {
+  background: var(--selection);
+  border-color: var(--primary);
+}
+.tc-editor-side [data-slot="radio-group"] [data-slot="field-label"] {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-height: 40px;
+  cursor: pointer;
+}
+@container teacher-console (max-width: 860px) {
+  .tc-page.tc-editor-page .heading-row {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+  .tc-page.tc-editor-page .heading-row > :first-child { flex: 1 1 auto; }
+  .tc-editor-page .tc-assignment-jump { display: inline-flex; }
+  .tc-editor-page .tc-panel-body { padding: 12px; }
+  .tc-editor-page .tc-panel-heading { padding: 6px 8px; }
+  .tc-editor-page .tc-panel-footer { padding: 10px; }
+  .tc-editor-page :is([data-slot="button"], [data-slot="select-trigger"], [data-slot="field-label"][for^="audience-"]) { min-height: 44px; }
+  .tc-editor-page .tc-remove-question { min-width: 44px; }
+}
+@container question-editor (max-width: 21rem) {
+  .tc-question-heading .tc-question-type { flex: 1 1 8rem; }
+  .tc-question-heading .tc-question-title { flex-basis: 100%; }
+}
+
+/* Keep marking and the reference paper on matching inset surfaces. */
+.tc-review-page .page-heading { margin-bottom: 6px; }
+.tc-review-page :is(.tc-review-list, .question-paper) {
+  min-width: 0;
+  padding: 4px;
+  border-radius: calc(var(--radius) + 5px);
+  background: var(--muted);
+}
+.tc-review-page .question-paper > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 52px;
+  padding: 6px 12px 10px;
+  border: 0;
+}
+.tc-review-page .question-paper-actions button { min-height: 36px; height: auto; }
+.tc-review-page .question-paper h2 { font-size: .9375rem; font-weight: 600; }
+.tc-mark-sheet, .tc-review-page .question-paper > ol {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+}
+.tc-mark-sheet .tc-name a { color: var(--foreground); }
+.tc-mark-sheet .tc-name a:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.tc-mark-sheet .tc-review-row { border-bottom: 0; padding-block: 12px; }
+.tc-mark-sheet .tc-review-row:focus-within { background: color-mix(in oklab, var(--selection) 28%, transparent); }
+.tc-review-page .question-paper > ol { padding-inline: 16px; }
+.tc-review-page .question-paper > ol > li { padding-block: 15px; }
+.tc-review-page .question-paper > ol > li > div { line-height: 1.55; }
+.tc-review-page .question-paper > ol > li > span { font-size: .75rem; line-height: 1.4rem; }
+@media (pointer: coarse) {
+  .tc-review-page .question-paper-actions button { min-height: 44px; }
+}
+
+.tc-choices summary::-webkit-details-marker { display: none; }
+.tc-choices[open] summary svg { transform: rotate(180deg); }
+.tc-choices summary { margin-block: -10px; padding-block: 10px; }
+.tc-mark-sheet .tc-review-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 8px 10px 12px;
+}
+.tc-mark-search { flex: 0 1 22rem; }
+.tc-bulk-trigger { margin-inline-start: auto; }
+@container teacher-console (max-width: 38rem) {
+  .tc-mark-search { flex: 1 0 100%; }
+  .tc-bulk-trigger { min-height: 44px; }
+}
+.tc-mark-sheet .tc-marks-form button[type=submit]:has(> .sr-only) { min-width: 34px; }
+@media (pointer: coarse) {
+  .tc-mark-sheet .tc-marks-form button[type=submit]:has(> .sr-only) { min-width: 44px; }
 }

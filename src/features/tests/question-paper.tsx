@@ -1,16 +1,18 @@
+import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown'
+import { optionLabels, readQuestion } from './question-text'
 import { Card } from '../../components/ui/card'
 import { Button } from '../../components/ui/button'
-import { PrinterIcon } from '@phosphor-icons/react'
+import { PrinterIcon } from '@phosphor-icons/react/dist/csr/Printer'
 import { createPortal } from 'react-dom'
 import { BookOpen } from '../../components/icons'
 import { dateLabel, type Test } from '../../domain/classroom'
 import './question-paper.css'
 
-export function QuestionPaper({ test, headingId, showAssignedDate = true }: { test: Test; headingId: string; showAssignedDate?: boolean }) {
+export function QuestionPaper({ test, headingId, showAssignedDate = true, formatChoices = false }: { test: Test; headingId: string; showAssignedDate?: boolean; formatChoices?: boolean }) {
   return (
     <Card role="region" aria-labelledby={headingId} className="question-paper min-w-0 self-start gap-0 rounded-lg py-0">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b px-3 py-2.5">
-        <h2 id={headingId} className="flex items-center gap-2 text-base font-semibold">
+        <h2 id={headingId} tabIndex={formatChoices ? -1 : undefined} className="flex items-center gap-2 text-base font-semibold">
           <BookOpen size={17} className="text-foreground" />
           Test questions
         </h2>
@@ -31,9 +33,9 @@ export function QuestionPaper({ test, headingId, showAssignedDate = true }: { te
             <span aria-hidden="true" className="text-sm font-semibold leading-5 text-muted-foreground tabular-nums">
               Q{index + 1}
             </span>
-            <p className="max-w-[70ch] text-sm leading-5 whitespace-pre-wrap wrap-anywhere">
-              <span className="sr-only">Question {index + 1}. </span>{question.text}
-            </p>
+            <div className="max-w-[70ch] text-sm leading-5 whitespace-pre-wrap wrap-anywhere">
+              <span className="sr-only">Question {index + 1}. </span>{formatChoices ? <ReviewQuestion text={question.text} /> : question.text}
+            </div>
           </li>
         ))}
       </ol>
@@ -48,5 +50,26 @@ export function QuestionPaper({ test, headingId, showAssignedDate = true }: { te
         </article>, document.body,
       )}
     </Card>
+  )
+}
+
+function ReviewQuestion({ text }: { text: string }) {
+  const question = readQuestion(text)
+  if (!question.options) return <span className="font-medium">{text}</span>
+  return (
+    <details className="tc-choices">
+      <summary className="flex cursor-pointer items-start justify-between gap-3 rounded-sm font-medium">
+        <span className="min-w-0">{question.text}<span className="sr-only">, answer choices</span></span>
+        <CaretDownIcon aria-hidden className="mt-1 shrink-0" />
+      </summary>
+        <span className="mt-2 grid gap-1.5">
+          {question.options.map((option, index) => (
+            <span key={optionLabels[index]} className="flex items-baseline gap-2">
+              <span className="w-5 shrink-0 rounded border text-center text-xs leading-5 text-muted-foreground">{optionLabels[index]}</span>
+              <span className="min-w-0">{option}</span>
+            </span>
+          ))}
+        </span>
+    </details>
   )
 }

@@ -221,4 +221,45 @@ test('draft recipients persist privately and publication uses the saved selectio
     await assert.rejects(db.query('select private.save_test($1, $2, $3, $4, $5, $6, $7, $8)',
       [null, classroom, 'Draft', 'Math', questions, 10, [student], null]), { code: '42501' })
   })
+
+  await t.test('revision checks protect content, recovery, legacy writes and publication retries', async () => {
+    await assume(teacher)
+    const id = await legacySave(null)
+    await db.exec('reset role')
+    for (const file of ['20261206130000_test_attempt_count.sql', '20261206100335_test_summary_revision_column.sql', '20261206140100_draft_revision.sql']) {
+      await db.exec(await readFile(new URL('../supabase/migrations/' + file, import.meta.url), 'utf8'))
+    }
+    await assume(teacher)
+    const edit = async (id, revision, title = 'Updated') => (await rows(
+      'select public.save_test($1, $2, $3, $4, $5, 10, null, null, 1, $6) as saved',
+      [id, classroom, title, 'Math', questions, revision],
+    ))[0].saved
+    const assign = revision => db.query(
+      'select public.publish_test($1, null, $2, $3, $4, 10, 1, $5)',
+      [id, 'Updated', 'Math', questions, revision],
+    )
+    assert.equal((await edit(null, null)).revision, 1)
+    assert.ok(await legacySave(null))
+    assert.deepEqual(await edit(id, 1), { id, revision: 2 })
+    await assert.rejects(edit(id, 1, 'Stale title'), { code: '40001' })
+    await assert.rejects(edit(id, null), { code: '40001' })
+    await assert.rejects(legacySave(id), { code: '40001' })
+    await assert.rejects(save(id, null), { code: '40001' })
+    await assert.rejects(db.query(
+      'select public.save_test($1, $2, $3, $4, $5, 10, null, null, 1)',
+      [id, classroom, 'Legacy overwrite', 'Math', questions],
+    ), { code: '40001' })
+    assert.equal((await readDraft(id))[0].title, 'Updated')
+    await assume(otherTeacher)
+    await assert.rejects(edit(id, 2), { code: '42501' })
+    await assume(teacher)
+    assert.deepEqual(await edit(id, 2), { id, revision: 3 })
+    await assert.rejects(assign(2), { code: '40001' })
+    assert.deepEqual(await assignments(id), [])
+    await assign(3)
+    await assign(3)
+    assert.ok((await readDraft(id))[0].published_at)
+    await db.exec('set role anon')
+    await assert.rejects(edit(null, null), { code: '42501' })
+  })
 })

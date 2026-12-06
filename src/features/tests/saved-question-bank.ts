@@ -1,7 +1,7 @@
 import type { Test } from '../../domain/classroom.ts'
 import { matchingSubject } from '../../domain/subjects.ts'
 
-export function savedQuestionBank(tests: Test[], subject: string, existing: string[]) {
+export function savedQuestionBank(tests: Pick<Test, 'title' | 'subject' | 'questions'>[], subject: string, existing: string[]) {
   const normalize = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ')
   const seen = new Set(existing.map(normalize))
   return tests.flatMap(test => {

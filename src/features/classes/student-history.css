@@ -10,12 +10,10 @@
 .record-history header { padding: 18px; }
 .record-history h2 { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; letter-spacing: -.02em; }
 .history-tools { display: grid; grid-template-columns: minmax(0,1fr) repeat(3,minmax(0,9rem)); gap: 8px; margin-top: 16px; }
-.history-tools [data-slot="native-select-wrapper"] { width: 100%; min-width: 0; }
-.history-tools select { text-overflow: ellipsis; cursor: pointer; }
 .history-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; min-height: 32px; }
 .history-table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: right; }
 .history-table :is(th,td) { padding: 13px 10px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
-.history-table thead th { padding-block: 9px; background: color-mix(in oklch,var(--muted) 52%,var(--card)); color: var(--muted-foreground); font-size: 12px; font-weight: 550; }
+.history-table thead th { padding-block: 9px; background: color-mix(in oklab,var(--muted) 52%,var(--card)); color: var(--muted-foreground); font-size: 12px; font-weight: 550; }
 .history-table tr > :first-child { text-align: left; padding-left: 18px; }
 .history-table tr > :nth-child(2) { width: 9rem; text-align: left; }
 .history-table tr > :nth-child(3) { width: 7rem; }
@@ -23,7 +21,7 @@
 .history-table tr > :nth-child(5) { width: 5rem; text-align: center; }
 .history-table tr > :last-child { width: 36px; padding-left: 0; color: var(--muted-foreground); }
 .history-table tbody tr { position: relative; }
-.history-table tbody tr:is(:hover,:focus-within) { background: color-mix(in oklch,var(--muted) 46%,var(--card)); }
+.history-table tbody tr:is(:hover,:focus-within) { background: color-mix(in oklab,var(--muted) 46%,var(--card)); }
 .history-table a { color: var(--foreground); font-weight: 600; text-decoration: none; }
 .history-table a::after { content: ''; position: absolute; inset: 0; }
 .history-table a:focus-visible::after { outline: 2px solid var(--ring); outline-offset: -3px; }
@@ -48,5 +46,5 @@
   .history-table tbody th, .history-table tbody tr > :nth-child(2) { grid-column: 1 / -1; justify-self: start; }
 }
 @media (any-pointer: coarse) {
-  .history-tools :is(input,select), .record-switch button { min-height: 44px; }
+  .history-tools :is(input,[data-slot="select-trigger"]), .record-switch button { min-height: 44px; }
 }

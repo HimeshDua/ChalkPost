@@ -1,0 +1,23 @@
+.page-state {
+  width: min(100%, 38rem);
+  margin-inline: auto;
+  padding-block: clamp(24px, 9vh, 100px) 32px;
+  overflow-wrap: anywhere;
+}
+.page-state > .dot-mascot { margin-bottom: 22px; }
+.page-state h1 {
+  font-size: clamp(1.875rem, 4vw, 2.75rem);
+  font-weight: 600;
+  letter-spacing: -.035em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.page-state p {
+  max-width: 52ch;
+  margin-top: 14px;
+  font-size: clamp(1rem, 1.3vw, 1.125rem);
+  line-height: 1.55;
+  color: var(--muted-foreground);
+}
+.page-state-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.page-state-actions :is(a, button) { min-height: 44px; }

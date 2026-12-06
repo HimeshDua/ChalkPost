@@ -36,6 +36,86 @@ test('subject library enforces owner access, storage accounting and AI limits', 
   ))[0]
   const used = async subjectId => (await rows('select used_bytes from public.subjects where id=$1',[subjectId]))[0]?.used_bytes
   const quota = async () => (await rows('select public.consume_ai_quota() allowed'))[0].allowed
+  const getOrCreate = async name => (await rows('select public.get_or_create_subject($1) id',[name]))[0].id
+  const update = async (entry, changes = {}) => {
+    const { id, version, title, kind, byte_size, content } = { ...entry, ...changes }
+    return (await rows('select public.update_subject_source($1,$2,$3,$4,$5,$6) saved',
+      [id, version, title, kind, byte_size, content]))[0].saved
+  }
+  const remove = async entry => (await rows(
+    'select public.delete_subject_source($1,$2) removed', [entry.id, entry.version],
+  ))[0].removed
+
+  await as(teacher)
+  const legacyMath = await subject('  Mathematics  ')
+  const legacySource = await source(legacyMath.id)
+  const duplicateMath = await subject('Maths')
+  await db.exec('reset role')
+  const migration = await readFile(new URL('../supabase/migrations/20261206140200_library_write_conflicts.sql', import.meta.url), 'utf8')
+
+  await t.test('refuses to migrate canonical duplicates without losing data', async () => {
+    await assert.rejects(db.exec(migration), { code: '23505' })
+    await db.exec('rollback')
+    assert.equal((await rows('select id from public.subjects where id in ($1, $2)', [legacyMath.id, duplicateMath.id])).length, 2)
+    assert.equal((await rows('select content from public.subject_sources where id=$1', [legacySource.id]))[0].content, legacySource.content)
+  })
+
+  await as(teacher)
+  await db.query('delete from public.subjects where id=$1', [duplicateMath.id])
+  await db.exec('reset role')
+  await db.exec(migration)
+
+  await t.test('uses one canonical subject per owner without replacing existing sources', async () => {
+    await as(teacher)
+    await assert.rejects(subject('Math'), { code: '23505' })
+    assert.equal(await getOrCreate('Math'), legacyMath.id)
+    assert.equal(await getOrCreate(' mAtHs '), legacyMath.id)
+    const chemistry = await getOrCreate('Chemistry')
+    assert.equal(await getOrCreate(' cHeMiStRy '), chemistry)
+    await assert.rejects(db.query("update public.subjects set name='maths' where id=$1", [chemistry]), { code: '23505' })
+    const [preserved] = await rows('select content,version from public.subject_sources where id=$1', [legacySource.id])
+    assert.deepEqual(preserved, { content: legacySource.content, version: 1 })
+    await as(otherTeacher)
+    assert.notEqual(await getOrCreate('Math'), legacyMath.id)
+    await as(student)
+    await assert.rejects(getOrCreate('Math'), { code: '42501' })
+    await db.exec('set role anon')
+    await assert.rejects(getOrCreate('Math'), { code: '42501' })
+  })
+
+  await t.test('stale edits and removes preserve committed content and quota', async () => {
+    await as(teacher)
+    const entry = await source(legacyMath.id)
+    const initialUsage = await used(legacyMath.id)
+    assert.equal(await update(entry, { content: 'New notes', byte_size: 30 }), true)
+    assert.equal(await update(entry, { content: 'Stale notes', byte_size: 60 }), false)
+    assert.equal(await remove(entry), false)
+    const [saved] = await rows('select * from public.subject_sources where id=$1', [entry.id])
+    assert.equal(saved.content, 'New notes')
+    assert.equal(saved.version, entry.version + 1)
+    assert.equal(await used(legacyMath.id), initialUsage + 30 - entry.byte_size)
+    await assert.rejects(db.query("update public.subject_sources set content='Bypass' where id=$1", [entry.id]), { code: '42501' })
+    await assert.rejects(db.query('update public.subject_sources set version=100 where id=$1', [entry.id]), { code: '42501' })
+    await assert.rejects(db.query('delete from public.subject_sources where id=$1', [entry.id]), { code: '42501' })
+    await assert.rejects(db.query(
+      "insert into public.subject_sources(subject_id,title,kind,byte_size,content,version) values ($1,'Notes','notes',10,'Notes',100)",
+      [legacyMath.id],
+    ), { code: '42501' })
+    await as(otherTeacher)
+    assert.equal(await update(saved, { title: 'Wrong owner' }), false)
+    assert.equal(await remove(saved), false)
+    await as(student)
+    await assert.rejects(update(saved), { code: '42501' })
+    await assert.rejects(remove(saved), { code: '42501' })
+    await db.exec('set role anon')
+    await assert.rejects(update(saved), { code: '42501' })
+    await assert.rejects(remove(saved), { code: '42501' })
+    await as(teacher)
+    assert.equal(await remove(saved), true)
+    assert.equal(await remove(saved), false)
+    assert.equal(await update(saved), false)
+    assert.equal(await used(legacyMath.id), initialUsage - entry.byte_size)
+  })
 
   await t.test('teachers manage only their own subjects and sources',async()=>{
     await as(teacher)
@@ -43,7 +123,7 @@ test('subject library enforces owner access, storage accounting and AI limits', 
     assert.equal(own.owner_id,teacher)
     const entry=await source(own.id)
     await db.query("update public.subjects set name='Physics 2' where id=$1",[own.id])
-    await db.query("update public.subject_sources set title='Past exam',kind='past_paper' where id=$1",[entry.id])
+    assert.equal(await update(entry, { title: 'Past exam', kind: 'past_paper' }), true)
     await assert.rejects(db.query('update public.subjects set owner_id=$1 where id=$2',[otherTeacher,own.id]),{code:'42501'})
     await assert.rejects(db.query('update public.subjects set used_bytes=0 where id=$1',[own.id]),{code:'42501'})
     await assert.rejects(db.query("insert into public.subjects(name,owner_id) values ('Forged',$1)",[otherTeacher]),{code:'42501'})
@@ -51,7 +131,7 @@ test('subject library enforces owner access, storage accounting and AI limits', 
     assert.deepEqual(await rows('select * from public.subjects where id=$1',[own.id]),[])
     assert.deepEqual(await rows('select * from public.subject_sources where id=$1',[entry.id]),[])
     await assert.rejects(source(own.id),{code:'42501'})
-    assert.equal((await db.query('delete from public.subject_sources where id=$1',[entry.id])).affectedRows,0)
+    assert.equal(await remove(entry), false)
     await as(student)
     assert.deepEqual(await rows('select * from public.subjects'),[])
     assert.deepEqual(await rows('select * from public.subject_sources'),[])
@@ -64,15 +144,15 @@ test('subject library enforces owner access, storage accounting and AI limits', 
 
   await t.test('counts actual UTF-8 bytes and maintains quota on edits and deletes',async()=>{
     await as(teacher)
-    const own=await subject('Chemistry')
+    const own=await subject('Storage')
     const a=await source(own.id,1,'é'.repeat(10))
     assert.equal(a.byte_size,20)
     assert.equal(await used(own.id),20)
-    await db.query('update public.subject_sources set content=$1,byte_size=1 where id=$2',['é'.repeat(20),a.id])
+    assert.equal(await update(a, { content: 'é'.repeat(20), byte_size: 1 }), true)
     assert.equal(await used(own.id),40)
     const b=await source(own.id,100,'small PDF extraction')
     assert.equal(await used(own.id),140)
-    await db.query('delete from public.subject_sources where id=$1',[b.id])
+    assert.equal(await remove(b), true)
     assert.equal(await used(own.id),40)
     await db.query('delete from public.subjects where id=$1',[own.id])
     assert.deepEqual(await rows('select * from public.subject_sources where subject_id=$1',[own.id]),[])
@@ -85,11 +165,11 @@ test('subject library enforces owner access, storage accounting and AI limits', 
     await source(own.id,10,'second')
     assert.equal(await used(own.id),10485760)
     await assert.rejects(source(own.id,1,'x'),{code:'22023'})
-    await assert.rejects(db.query('update public.subject_sources set byte_size=10485760 where id=$1',[a.id]),{code:'22023'})
+    await assert.rejects(update(a, { byte_size: 10485760 }),{code:'22023'})
     assert.equal(await used(own.id),10485760)
-    await assert.rejects(db.query("update public.subject_sources set content='' where id=$1",[a.id]),{code:'23514'})
+    await assert.rejects(update(a, { content: '' }),{code:'23514'})
     assert.equal(await used(own.id),10485760)
-    await db.query('delete from public.subject_sources where id=$1',[a.id])
+    assert.equal(await remove(a), true)
     assert.equal(await used(own.id),10)
     await source(own.id,10485750,'replacement')
     assert.equal(await used(own.id),10485760)

@@ -8,13 +8,13 @@ const approved = { ...pending, approved_marks: 0 }
 const absent = { ...open, absent_at: 'today' }
 const paper = { id: 'one', title: 'Chapter Three', subject: 'Physics', class_id: 'a', published_at: 'today' }
 
-test('review count distinguishes submissions from tests and includes zero marks', () => {
-  const counts = pendingByTest([open, pending, pending, approved, absent, { ...pending, test_id: 'two' }])
+test('review counts omit tests without pending submissions', () => {
+  const counts = pendingByTest([{ id: 'one', pending_count: 2 }, { id: 'two', pending_count: 1 }, { id: 'three', pending_count: 0 }])
   deepEqual([...counts], [['one', 2], ['two', 1]])
 })
 
 test('teacher filters combine status, class, and case-insensitive subject or title', () => {
-  const counts = pendingByTest([pending])
+  const counts = pendingByTest([{ id: 'one', pending_count: 1 }])
   equal(matchesTest(paper, 'pending', counts, 'a', ' PHYS '), true)
   equal(matchesTest(paper, 'assigned', counts, 'all', 'three'), true)
   equal(matchesTest(paper, 'pending', counts, 'b', ''), false)

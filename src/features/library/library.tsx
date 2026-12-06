@@ -1,11 +1,13 @@
+import { SubjectIcon } from '../../components/subject-icon'
 import { useOnReturn } from '../../hooks/use-on-return'
 import { librarySubjects } from '../../domain/subjects'
 import { useUnsavedChanges } from '../../hooks/use-unsaved-changes'
 import { useWorkspaceToast } from '../../components/workspace-notifications'
 import { useCallback, useMemo, useEffect, useRef, useState, type FormEvent } from 'react'
 import { errorMessage, type Backend } from '../../data/backend'
-import { BookOpen, Check, ChevronRight, Plus, Trash2 } from '../../components/icons'
-import { Empty, Notice, PageHeader, SelectField } from '../../components/classroom'
+import { loadPages } from '../../data/load-pages'
+import { Check, ChevronRight, Plus, Trash2 } from '../../components/icons'
+import { Empty, Notice, SelectField } from '../../components/classroom'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { Textarea } from '../../components/ui/textarea'
@@ -13,6 +15,9 @@ import { Field, FieldLabel, FieldError, FieldDescription } from '../../component
 import { Card, CardContent } from '../../components/ui/card'
 import { Progress } from '../../components/ui/progress'
 import { Skeleton } from '../../components/ui/skeleton'
+import { LoadingRegion, LoadingRows } from '../../components/loading-layout'
+import { PageState } from '../../components/page-state'
+import { SaveOfflineSource } from '../../offline/library-reader'
 import {
   Dialog,
   DialogContent,
@@ -38,7 +43,10 @@ type Source = {
   kind: SourceKind
   byte_size: number
   created_at: string
+  version: number
 }
+const sourceColumns = 'id,subject_id,title,kind,byte_size,created_at,version'
+
 const kindNames: Record<SourceKind, string> = {
   pdf: 'PDF',
   text: 'Text',
@@ -48,12 +56,14 @@ const kindNames: Record<SourceKind, string> = {
 }
 const kindOptions = Object.entries(kindNames).map(([id, name]) => ({ id, name }))
 
-export function Library({ client }: { client: Backend }) {
+export function Library({ client, userId }: { client: Backend; userId: string }) {
   const toast = useWorkspaceToast()
   const [subjects, setSubjects] = useState<ReturnType<typeof librarySubjects> | null>(null)
   const [selected, setSelected] = useState('')
-  const [sources, setSources] = useState<Source[]>([])
-  const [sourceLoading, setSourceLoading] = useState(false)
+  const [sourceList, setSourceList] = useState<{ subjectId: string; revision: number; rows: Source[] } | null>(null)
+  const [revision, reloadSources] = useState(0)
+  const [refreshing, setRefreshing] = useState(false)
+  const [readingSources, setReadingSources] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [pendingFile, setPendingFile] = useState<File | null>(null)
@@ -63,6 +73,7 @@ export function Library({ client }: { client: Backend }) {
   const [discard, setDiscard] = useState(false)
   const [composer, setComposer] = useState(false)
   const [editing, setEditing] = useState<Source | null>(null)
+  const [sourceConflict, setSourceConflict] = useState(false)
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
   const [kind, setKind] = useState<SourceKind>('notes')
@@ -93,19 +104,26 @@ export function Library({ client }: { client: Backend }) {
   const [remove, setRemove] = useState<{
     id: string
     name: string
+    version: number
   } | null>(null)
   const [search, setSearch] = useState('')
-  const request = useRef(0)
+  const subjectRequest = useRef<AbortController>(null)
   const alive = useRef(true)
   const upload = useRef<HTMLInputElement>(null)
   const composerHeading = useRef<HTMLHeadingElement>(null)
+  const returnTarget = useRef<string | null>(null)
+  const removalResolved = useRef(false)
   const importController = useRef<AbortController | null>(null)
   const subject = subjects?.find((item) => item.key === selected)
+  const subjectId = subject?.id
+  const sources = subjectId && sourceList?.subjectId === subjectId ? sourceList.rows : []
+  const sourceLoading = Boolean(subjectId && sourceList?.subjectId !== subjectId)
   const draftBytes = useMemo(
     () => chargedBytes(content.trim(), originalBytes),
     [content, originalBytes],
   )
-  const available = libraryLimit - (subject?.used_bytes ?? 0) + (editing?.byte_size ?? 0)
+  const sourceToUpdate = sourceConflict ? null : editing
+  const available = libraryLimit - (subject?.used_bytes ?? 0) + (sourceToUpdate?.byte_size ?? 0)
   const projectedUsage = libraryLimit - available + draftBytes
   const contentError =
     textError ||
@@ -120,99 +138,87 @@ export function Library({ client }: { client: Backend }) {
     alive.current = true
     return () => {
       alive.current = false
-      request.current++
+      subjectRequest.current?.abort()
       importController.current?.abort()
     }
   }, [])
-  const loadSubjects = useCallback(async () => {
-    const { data, error: failure } = await client
-      .from('subjects')
-      .select('id,name,used_bytes')
-      .order('name')
-      .order('id')
-    if (failure) throw failure
-    const items = librarySubjects(data ?? [])
-    if (alive.current) {
-      setSubjects(items)
-      setSelected((current) =>
-        items.some((item) => item.key === current) ? current : items[0].key,
-      )
-    }
-    return items
-  }, [client])
-  useEffect(() => {
-    loadSubjects().catch((cause) => {
-      if (alive.current) setError(errorMessage(cause))
-    })
-  }, [loadSubjects])
+  const readSubjects = useCallback(async (signal?: AbortSignal) =>
+    librarySubjects(await loadPages((from, to) => {
+      const query = client.from('subjects').select('id,name,used_bytes').order('name').order('id').range(from, to)
+      return signal ? query.abortSignal(signal) : query
+    }, signal)), [client])
 
-  const loadSources = useCallback(
-    async (subjectId: string) => {
-      const token = ++request.current
-      setSourceLoading(true)
-      try {
-        const rows: Source[] = []
-        for (let from = 0; ; from += 500) {
-          const result = await client
-            .from('subject_sources')
-            .select('id,subject_id,title,kind,byte_size,created_at')
-            .eq('subject_id', subjectId)
-            .order('created_at', { ascending: false })
-            .order('id')
-            .range(from, from + 499)
-          if (result.error) throw result.error
-          rows.push(...result.data)
-          if (!alive.current || token !== request.current) return
-          if (result.data.length < 500) break
-        }
-        if (alive.current && token === request.current) setSources(rows)
-      } catch (cause) {
-        if (alive.current && token === request.current) throw cause
-      } finally {
-        if (alive.current && token === request.current) setSourceLoading(false)
-      }
-    },
-    [client],
-  )
+  const refresh = useCallback(async () => {
+    subjectRequest.current?.abort()
+    const controller = new AbortController()
+    subjectRequest.current = controller
+    setError('')
+    setRefreshing(true)
+    try {
+      const items = await readSubjects(controller.signal)
+      if (controller.signal.aborted) return
+      setSubjects(items)
+      setSelected(current => items.some(item => item.key === current) ? current : items[0].key)
+      reloadSources(current => current + 1)
+    } catch {
+      if (!controller.signal.aborted) setError('Could not update your subject library. Check your connection and try again.')
+    } finally {
+      if (!controller.signal.aborted) setRefreshing(false)
+    }
+  }, [readSubjects])
   useEffect(() => {
-    setSources([])
+    void refresh()
+    return () => subjectRequest.current?.abort()
+  }, [refresh])
+
+  useEffect(() => {
     setSearch('')
     setOriginalText('')
     setComposer(false)
     setError('')
   }, [selected])
   useEffect(() => {
-    if (!subject?.id) {
-      setSourceLoading(false)
+    if (!subjectId) {
+      setReadingSources(false)
       return
     }
-    void loadSources(subject.id).catch((cause) => {
-      if (alive.current) setError(errorMessage(cause))
-    })
-    return () => {
-      request.current++
-    }
-  }, [subject, loadSources])
-
-  async function refresh() {
+    const controller = new AbortController()
+    const signal = controller.signal
+    setReadingSources(true)
     setError('')
-    try {
-      await loadSubjects()
-    } catch (cause) {
-      setError(errorMessage(cause))
-    }
-  }
+    void loadPages((from, to) =>
+      client.from('subject_sources').select(sourceColumns)
+        .eq('subject_id', subjectId)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(from, to)
+        .abortSignal(signal), signal)
+      .then(rows => {
+        if (!signal.aborted) setSourceList({ subjectId, revision, rows })
+      })
+      .catch(() => {
+        if (signal.aborted) return
+        setSourceList(current => ({ subjectId, revision, rows: current?.subjectId === subjectId ? current.rows : [] }))
+        setError('Could not update sources for this subject. Check your connection and try again.')
+      })
+      .finally(() => {
+        if (!signal.aborted) setReadingSources(false)
+      })
+    return () => controller.abort()
+  }, [client, subjectId, revision])
   useOnReturn(() => {
     if (!busy) void refresh()
   })
 
   function resetComposer() {
+    returnTarget.current = 'library-add-source'
     toast.dismiss('library-result')
     setImportNotice('')
     setImportError('')
     touch({ title: false, content: false })
     setOriginalText('')
     setEditing(null)
+    setSourceConflict(false)
     setTitle('')
     setContent('')
     setKind('notes')
@@ -223,6 +229,17 @@ export function Library({ client }: { client: Backend }) {
   useEffect(() => {
     if (composer) composerHeading.current?.focus()
   }, [composer])
+  const restoreFocus = useCallback(() => {
+    if (composer || busy || sourceLoading || readingSources || refreshing || !returnTarget.current) return
+    if (subjectId && sourceList?.revision !== revision) return
+    const target = document.getElementById(returnTarget.current)
+      ?? document.getElementById('source-search')
+      ?? document.getElementById('library-add-source')
+    if (!target || target.matches(':disabled')) return
+    target.focus()
+    if (document.activeElement === target) returnTarget.current = null
+  }, [composer, busy, sourceLoading, readingSources, refreshing, subjectId, sourceList, revision])
+  useEffect(restoreFocus, [restoreFocus])
   async function openSource(source: Source) {
     toast.dismiss('library-result')
     setOpening(source.id)
@@ -231,23 +248,27 @@ export function Library({ client }: { client: Backend }) {
     try {
       const result = await client
         .from('subject_sources')
-        .select('content')
+        .select(`${sourceColumns},content` as const)
         .eq('id', source.id)
         .single()
       if (result.error) throw result.error
+      if (!alive.current) return
+      const { content: text, ...current } = result.data
       touch({ title: false, content: false })
-      setOriginalText(result.data.content)
+      setOriginalText(text)
       setImportNotice('')
       setImportError('')
-      setEditing(source)
-      setTitle(source.title)
-      setContent(result.data.content)
-      setKind(source.kind)
-      setOriginalBytes(source.byte_size)
+      setEditing(current)
+      setSourceConflict(false)
+      setTitle(current.title)
+      setContent(text)
+      setKind(current.kind)
+      setOriginalBytes(current.byte_size)
       setFormError('')
+      returnTarget.current = 'library-source-' + source.id
       setComposer(true)
-    } catch (cause) {
-      setError(errorMessage(cause))
+    } catch {
+      setError('Could not open this source. Try again.')
     } finally {
       setOpening(null)
       setBusy(false)
@@ -258,6 +279,7 @@ export function Library({ client }: { client: Backend }) {
     setOriginalText('')
     setComposer(false)
     setEditing(null)
+    setSourceConflict(false)
     setContent('')
     setFormError('')
   }
@@ -309,21 +331,6 @@ export function Library({ client }: { client: Backend }) {
       }
     }
   }
-  async function ensureSubject(key: string, name: string) {
-    async function findOrCreate() {
-      const rows = await loadSubjects()
-      const existing = rows.find((item) => item.key === key)?.id
-      if (existing) return existing
-      const created = await client.from('subjects').insert({ name }).select('id').single()
-      if (created.error) throw created.error
-      return created.data.id
-    }
-    // Two tabs can save the first source for the same subject at once.
-    return navigator.locks
-      ? navigator.locks.request('chalkpost:subject:' + key, findOrCreate)
-      : findOrCreate()
-  }
-
   async function saveSource(event: FormEvent) {
     event.preventDefault()
     if (!subject || busy) return
@@ -342,24 +349,36 @@ export function Library({ client }: { client: Backend }) {
     setFormError('')
     try {
       const byte_size = checkCapacity(parsed.data.content, available, originalBytes)
-      const subjectId = subject.id ?? (await ensureSubject(subject.key, subject.name))
-      const values = { ...parsed.data, byte_size }
-      const result = editing
-        ? await client
-            .from('subject_sources')
-            .update(values)
-            .eq('id', editing.id)
-            .select('id')
-            .single()
-        : await client
-            .from('subject_sources')
-            .insert({ ...values, subject_id: subjectId })
-            .select('id')
-            .single()
-      if (result.error) throw result.error
+      if (sourceToUpdate) {
+        const result = await client.rpc('update_subject_source', {
+          p_source_id: sourceToUpdate.id,
+          p_version: sourceToUpdate.version,
+          p_title: parsed.data.title,
+          p_kind: parsed.data.kind,
+          p_byte_size: byte_size,
+          p_content: parsed.data.content,
+        })
+        if (result.error) throw result.error
+        if (!result.data) {
+          setSourceConflict(true)
+          await refresh()
+          return
+        }
+      } else {
+        let subjectId = subject.id
+        if (!subjectId) {
+          const result = await client.rpc('get_or_create_subject', { p_name: subject.name })
+          if (result.error) throw result.error
+          subjectId = result.data
+        }
+        const result = await client.from('subject_sources')
+          .insert({ ...parsed.data, byte_size, subject_id: subjectId })
+        if (result.error) throw result.error
+        if (sourceConflict) returnTarget.current = 'library-add-source'
+      }
       closeEditor()
       setSearch('')
-      toast.success(editing ? 'Source updated.' : 'Source added to this subject.', {
+      toast.success(sourceToUpdate ? 'Source updated.' : 'Source added to this subject.', {
         id: 'library-result',
         duration: 2500,
       })
@@ -377,13 +396,24 @@ export function Library({ client }: { client: Backend }) {
     setRemoveError('')
     setError('')
     try {
-      const result = await client
-        .from('subject_sources')
-        .delete()
-        .eq('id', remove.id)
-        .select('id')
-        .single()
+      const result = await client.rpc('delete_subject_source', {
+        p_source_id: remove.id,
+        p_version: remove.version,
+      })
       if (result.error) throw result.error
+      removalResolved.current = true
+      if (!result.data) {
+        returnTarget.current = 'library-source-' + remove.id
+        setRemove(null)
+        toast.error('This source changed or was already removed. Review the latest sources.', { id: 'library-result' })
+        await refresh()
+        return
+      }
+      const remaining = filtered.filter(item => item.id !== remove.id)
+      const index = filtered.findIndex(item => item.id === remove.id)
+      const next = remaining[Math.min(index, remaining.length - 1)] ?? sources.find(item => item.id !== remove.id)
+      if (!remaining.length) setSearch('')
+      returnTarget.current = next ? 'library-source-' + next.id : 'library-add-source'
       setRemove(null)
       toast.success('Removed from your library.', { id: 'library-result', duration: 2500 })
       await refresh()
@@ -400,11 +430,14 @@ export function Library({ client }: { client: Backend }) {
   function chooseSubject(key: string) {
     if (key === selected || busy) return
     if (sourceDirty) setLeaveSubject(key)
-    else setSelected(key)
+    else {
+      returnTarget.current = null
+      setSelected(key)
+    }
   }
   const showSearch = sources.length > 1 || Boolean(search)
   const addSource = !full && (
-    <Button disabled={busy} onClick={resetComposer}>
+    <Button id="library-add-source" disabled={busy} onClick={resetComposer}>
       <Plus />
       Add source
     </Button>
@@ -412,18 +445,29 @@ export function Library({ client }: { client: Backend }) {
   if (!subjects) {
     return (
       <div className="library-page">
-        <PageHeader title="Subject library" />
+        {!error && <h1 className="sr-only">Subject library</h1>}
         {error ? (
-          <Notice error>
-            {error}{' '}
-            <Button variant="outline" onClick={() => void refresh()}>
-              Try again
-            </Button>
-          </Notice>
+          <PageState
+            title="Could not load your library"
+            description="Check your connection, then try again to see your subjects and sources."
+            action={<Button disabled={refreshing} onClick={() => void refresh()}>Try again</Button>}
+          />
         ) : (
-          <div role="status" aria-label="Loading subjects">
-            <Skeleton className="h-12" />
-          </div>
+          <LoadingRegion label="Loading subject library">
+            <div className="library-layout">
+              <div className="library-subjects">
+                <div className="library-subject-picker"><Skeleton className="h-11 w-full" /></div>
+                <ul><li><LoadingRows count={6} /></li></ul>
+              </div>
+              <div className="library-main">
+                <div className="flex min-h-11 flex-wrap items-center justify-between gap-3">
+                  <Skeleton className="h-7 w-40" /><Skeleton className="h-10 w-28" />
+                </div>
+                <Skeleton className="h-10 w-full max-w-sm" />
+                <LoadingRows count={4} />
+              </div>
+            </div>
+          </LoadingRegion>
         )}
       </div>
     )
@@ -431,14 +475,16 @@ export function Library({ client }: { client: Backend }) {
 
   return (
     <div className="library-page">
-      <PageHeader title="Subject library" />
       {error && (
         <Notice error>
           {error}{' '}
-          <Button variant="outline" disabled={busy} onClick={() => void refresh()}>
+          <Button variant="outline" disabled={busy || refreshing || readingSources} onClick={() => void refresh()}>
             Try again
           </Button>
         </Notice>
+      )}
+      {(refreshing || readingSources) && !sourceLoading && (
+        <p role="status" className="mb-3 text-sm text-muted-foreground">Updating library…</p>
       )}
       <div className="library-layout">
         <aside className="library-subjects" aria-label="Subjects">
@@ -446,7 +492,7 @@ export function Library({ client }: { client: Backend }) {
           <div className="library-subject-picker">
             <SelectField
               label="Subject"
-              options={subjects.map(({ key, name }) => ({ id: key, name }))}
+              options={subjects.map(({ key, name }) => ({ id: key, name, icon: <SubjectIcon subject={name} /> }))}
               value={selected}
               onChange={chooseSubject}
               isDisabled={busy}
@@ -462,7 +508,7 @@ export function Library({ client }: { client: Backend }) {
                   disabled={busy}
                   onClick={() => chooseSubject(item.key)}
                 >
-                  <BookOpen />
+                  <SubjectIcon subject={item.name} />
                   <span>{item.name}</span>
                   {item.key === selected && <Check aria-hidden="true" />}
                 </Button>
@@ -473,29 +519,20 @@ export function Library({ client }: { client: Backend }) {
         <section
           className="library-main"
           aria-label="Subject sources"
-          aria-busy={busy || sourceLoading}
+          aria-busy={busy || sourceLoading || refreshing || readingSources}
         >
           {subject && (
             <>
               <div className="library-subject-heading" data-summary={!composer && hasSources}>
                 <div>
-                  <h2>{subject.name}</h2>
+                  <h1>{subject.name}</h1>
                   {!composer && hasSources && !sourceLoading && (
                     <p>
                       {sources.length} {sources.length === 1 ? 'source' : 'sources'}
                     </p>
                   )}
                 </div>
-                {!composer && (hasSources || full) && (
-                  <div className="library-capacity">
-                    <span>{formatBytes(subject.used_bytes)} of 10 MB used for {subject.name}</span>
-                    <Progress
-                      aria-label="Subject storage used"
-                      value={Math.min(100, (subject.used_bytes / libraryLimit) * 100)}
-                    />
-                  </div>
-                )}
-                {!composer && hasSources && !showSearch && addSource}
+                {!composer && hasSources && addSource}
               </div>
               {full && !composer && <Notice>Storage is full. Remove a source to make room.</Notice>}
               {composer ? (
@@ -607,6 +644,14 @@ export function Library({ client }: { client: Backend }) {
                           </FieldDescription>
                         </Field>
                         <FieldError>{formError}</FieldError>
+                        {sourceConflict && (
+                          <Notice error>
+                            This source changed or was removed after you opened it.
+                            Your edits are still here. Save them as a new source.
+                          </Notice>
+                        )}
+                        {editing && !sourceDirty && !sourceConflict && !busy && <SaveOfflineSource key={editing.id} userId={userId}
+                          source={{ id: editing.id, title: editing.title, subject: subject.name, content: originalText, version: editing.version }} />}
                         <div className="library-actions">
                           <Button
                             type="button"
@@ -616,17 +661,17 @@ export function Library({ client }: { client: Backend }) {
                           >
                             Cancel
                           </Button>
-                          <Button type="submit" disabled={busy || !sourceDirty} aria-busy={saving}>
-                            {saving ? 'Saving…' : editing ? 'Save changes' : 'Save source'}
+                          <Button type="submit" disabled={busy || (!sourceDirty && !sourceConflict)} aria-busy={saving}>
+                            {saving ? 'Saving…' : sourceConflict ? 'Save as new source' : editing ? 'Save changes' : 'Save source'}
                           </Button>
                         </div>
                       </fieldset>
                     </form>
                   </CardContent>
                 </Card>
-              ) : hasSources && showSearch ? (
+              ) : hasSources || full ? (
                 <div className="library-toolbar">
-                  <Field>
+                  {showSearch && <Field>
                     <FieldLabel htmlFor="source-search" className="sr-only">
                       Find a source
                     </FieldLabel>
@@ -637,21 +682,22 @@ export function Library({ client }: { client: Backend }) {
                       value={search}
                       onChange={(event) => setSearch(event.target.value)}
                     />
-                  </Field>
-                  {addSource}
+                  </Field>}
+                  <div className="library-capacity">
+                    <span>{formatBytes(subject.used_bytes)} of 10 MB used</span>
+                    <Progress aria-label="Subject storage used" value={Math.min(100, (subject.used_bytes / libraryLimit) * 100)} />
+                  </div>
                 </div>
               ) : null}
               {composer ? null : sourceLoading ? (
-                <div role="status" aria-label="Loading sources" className="library-form">
-                  <Skeleton className="h-20" />
-                  <Skeleton className="h-20" />
-                </div>
+                <LoadingRegion label="Loading sources"><LoadingRows count={4} /></LoadingRegion>
               ) : filtered.length ? (
                 <ul className="library-source-list">
                   {filtered.map((item) => (
                     <li key={item.id}>
                       <Button
                         variant="ghost"
+                        id={'library-source-' + item.id}
                         className="library-source-open"
                         disabled={busy}
                         aria-label={'Edit ' + item.title}
@@ -682,7 +728,8 @@ export function Library({ client }: { client: Backend }) {
                           onClick={() => {
                             toast.dismiss('library-result')
                             setRemoveError('')
-                            setRemove({ id: item.id, name: item.title })
+                            removalResolved.current = false
+                            setRemove({ id: item.id, name: item.title, version: item.version })
                           }}
                         >
                           <Trash2 />
@@ -755,11 +802,12 @@ export function Library({ client }: { client: Backend }) {
       </Dialog>
       <Dialog
         open={!!remove}
+        onOpenChangeComplete={open => { if (!open) restoreFocus() }}
         onOpenChange={(open) => {
           if (!busy && !open) setRemove(null)
         }}
       >
-        <DialogContent className="library-dialog">
+        <DialogContent className="library-dialog" finalFocus={() => !removalResolved.current}>
           <DialogHeader>
             <DialogTitle>Remove source?</DialogTitle>
             <DialogDescription className="[overflow-wrap:anywhere]">
@@ -798,7 +846,10 @@ export function Library({ client }: { client: Backend }) {
           <div className="library-actions">
             <Button
               onClick={() => {
-                if (leaveSubject) setSelected(leaveSubject)
+                if (leaveSubject) {
+                  returnTarget.current = null
+                  setSelected(leaveSubject)
+                }
                 if (discard) closeEditor()
                 setLeaveSubject(null)
                 setDiscard(false)

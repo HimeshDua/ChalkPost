@@ -95,9 +95,8 @@ Deno.serve(async (request: Request) => {
     if (roleError) return fail('Teacher access could not be checked. Try again shortly.', 503)
     if (!memberships?.some(row => row.role === 'teacher')) return fail('Only teachers can generate questions.', 403)
     if (status) {
-      const saved = await configured(user.id)
+      const [saved, preferences] = await Promise.all([configured(user.id), selectedModels(user.id)])
       const available = providers.filter(provider => saved.includes(provider) || !!Deno.env.get(config[provider].key))
-      const preferences = await selectedModels(user.id)
       const selected = Object.fromEntries(available.map(provider => [
         provider, preferences[provider] || Deno.env.get(config[provider].model) || config[provider].defaultModel,
       ]))
@@ -105,10 +104,9 @@ Deno.serve(async (request: Request) => {
     }
     const input = answers.data ?? parsed.data
     if (!input) return fail('Invalid question settings.', 400)
-    const personal = await teacherKeys(user.id, input.provider)
+    const [personal, selected] = await Promise.all([teacherKeys(user.id, input.provider), selectedModels(user.id)])
     const apiKey = personal[input.provider] || Deno.env.get(config[input.provider].key)
     if (!apiKey) return fail('Add an API key for this provider in AI settings first.', 422)
-    const selected = await selectedModels(user.id)
     const model = providerModel(input.provider, name => selected[input.provider] || Deno.env.get(name))
     if ('action' in input) {
       const quota = await caller.rpc('consume_ai_quota')

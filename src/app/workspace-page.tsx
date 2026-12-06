@@ -1,23 +1,47 @@
-import { StudentDetail } from '../features/classes/student-detail'
-import { studentPath, studentRecord } from '../features/classes/student-record'
-import { Dot } from '../components/dot'
-import { Library } from '../features/library/library'
-import { Providers } from '../features/ai/providers'
-import { ClassDetail, Classes } from '../features/classes/classes'
 import { TeacherTests } from '../features/tests/teacher-tests'
-import { MarksReview } from '../features/tests/marks-review'
-import { TestEditor } from '../features/tests/test-editor'
-import { duplicateTestId, studentTestPath, teacherTestPath } from '../features/tests/test-link'
 import { StudentTest, StudentTests } from '../features/tests/student-tests'
+import { lazy, Suspense } from 'react'
+import { WorkspaceSkeleton } from './workspace-skeleton'
+import { Button } from '../components/ui/button'
+import { TestDetail } from './test-detail'
+import { studentPath, studentRecord } from '../features/classes/student-record'
+import { PageState } from '../components/page-state'
+import { duplicateTestId, studentTestPath, teacherTestPath } from '../features/tests/test-link'
 import type { Backend } from '../data/backend'
 import type { ClassroomData } from '../domain/classroom'
 import { ActionLink } from '../components/classroom'
 
-export function WorkspacePage({
+function routeUnavailable() {
+  return { default: () => (
+    <section role="alert">
+      <p>This page couldn’t load. Check your connection and reload.</p>
+      <Button variant="outline" onClick={() => window.location.reload()}>Reload</Button>
+    </section>
+  ) }
+}
+
+const StudentDetail = lazy(() => import('../features/classes/student-detail').then(m => ({ default: m.StudentDetail }), routeUnavailable))
+const Library = lazy(() => import('../features/library/library').then(m => ({ default: m.Library }), routeUnavailable))
+const Providers = lazy(() => import('../features/ai/providers').then(m => ({ default: m.Providers }), routeUnavailable))
+const ClassDetail = lazy(() => import('../features/classes/classes').then(m => ({ default: m.ClassDetail }), routeUnavailable))
+const Classes = lazy(() => import('../features/classes/classes').then(m => ({ default: m.Classes }), routeUnavailable))
+const MarksReview = lazy(() => import('../features/tests/marks-review').then(m => ({ default: m.MarksReview }), routeUnavailable))
+const TestEditor = lazy(() => import('../features/tests/test-editor').then(m => ({ default: m.TestEditor }), routeUnavailable))
+
+export function WorkspacePage(props: Parameters<typeof RouteContent>[0]) {
+  return (
+    <Suspense fallback={<WorkspaceSkeleton route={props.route} />}>
+      <RouteContent {...props} />
+    </Suspense>
+  )
+}
+
+function RouteContent({
   client,
   data,
   route,
   teacher,
+  offline = false,
   userId,
   refresh,
 }: {
@@ -25,6 +49,7 @@ export function WorkspacePage({
   data: ClassroomData
   route: string
   teacher: boolean
+  offline?: boolean
   userId: string
   refresh: () => Promise<boolean>
 }) {
@@ -36,7 +61,7 @@ export function WorkspacePage({
     if (record) return <StudentDetail key={record.id} record={record} teacher={teacher} client={client} refresh={refresh} />
   }
   if (teacher) {
-    if (route === '/library') return <Library client={client} />
+    if (route === '/library') return <Library client={client} userId={userId} />
     if (route === '/providers') return <Providers client={client} />
     if (route === '/tests') return <TeacherTests data={data} />
     if (route === '/classes') return <Classes data={data} />
@@ -44,17 +69,24 @@ export function WorkspacePage({
     if (group)
       return <ClassDetail key={group.id} group={group} data={data} client={client} refresh={refresh} />
     if (route === '/tests/new')
-      return <TestEditor key="new" userId={userId} client={client} data={data} refresh={refresh} />
+      return <TestEditor offline={offline} key="new" userId={userId} client={client} data={data} refresh={refresh} />
     const copyId = duplicateTestId(route)
     const copyFrom = copyId ? data.tests.find(test => test.id === copyId) : undefined
-    if (copyFrom)
-      return <TestEditor key={'copy-' + copyFrom.id} copyFrom={copyFrom} userId={userId} client={client} data={data} refresh={refresh} />
-    const test = data.tests.find(item => teacherTestPath(item.id, Boolean(item.published_at)) === route)
-    if (test && !test.published_at) {
-      return <TestEditor key={test.id} test={test} userId={userId} client={client} data={data} refresh={refresh} />
+    if (copyFrom) {
+      return <TestDetail key={route} client={client} summary={copyFrom}>{detail => (
+        <TestEditor key={'copy-' + copyFrom.id} copyFrom={detail} userId={userId} client={client} data={data} refresh={refresh} />
+      )}</TestDetail>
+    }
+    const test = data.tests.find(item => teacherTestPath(item.id, Boolean(item.published_at)) === route || teacherTestPath(item.id, false) === route)
+    if (test && teacherTestPath(test.id, false) === route) {
+      return <TestDetail key={route} client={client} summary={test}>{detail => (
+        <TestEditor key={test.id} test={detail} userId={userId} client={client} data={data} refresh={refresh} />
+      )}</TestDetail>
     }
     if (test?.published_at) {
-      return <MarksReview key={test.id} test={test} client={client} data={data} refresh={refresh} />
+      return <TestDetail key={route} client={client} summary={test}>{detail => (
+        <MarksReview key={test.id} test={detail} client={client} data={data} refresh={refresh} />
+      )}</TestDetail>
     }
   } else {
     if (route === '/my-tests') return <StudentTests data={data} studentId={userId} />
@@ -64,22 +96,14 @@ export function WorkspacePage({
     )
     if (test && assignment) {
       return (
-        <StudentTest
-          key={test.id}
-          test={test}
-          assignment={assignment}
-          client={client}
-          refresh={refresh}
-        />
+        <TestDetail key={route} client={client} summary={test}>{detail => (
+          <StudentTest test={detail} assignment={assignment} client={client} refresh={refresh} />
+        )}</TestDetail>
       )
     }
   }
   return (
-    <section className="workspace-message">
-      <Dot pose="search" />
-      <h1>Page unavailable</h1>
-      <p>This link may be out of date or belong to another class.</p>
-      <ActionLink href={teacher ? '#/tests' : '#/my-tests'}>Back to tests</ActionLink>
-    </section>
+    <PageState pose="search" title="Page not found" description="This link may be out of date or belong to another class."
+      action={<ActionLink href={teacher ? '#/tests' : '#/my-tests'}>Back to tests</ActionLink>} />
   )
 }

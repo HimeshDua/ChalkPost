@@ -5,7 +5,7 @@ import { Button } from '../../components/ui/button'
 import { Field, FieldError, FieldLabel } from '../../components/ui/field'
 import { Notice } from '../../components/classroom'
 import { MarksInput } from './marks-input'
-import { marksSchema } from './validation'
+import { marksValidator } from './validation'
 
 export function BulkMarks({ assignments, roster, test, client, refresh, onClose }: {
   assignments: Assignment[]; roster: Map<string, Membership>; test: Test; client: Backend
@@ -23,10 +23,11 @@ export function BulkMarks({ assignments, roster, test, client, refresh, onClose 
     event.preventDefault()
     if (busy || blocked || !filled.length) return
     const invalid: Record<string, string> = {}
+    const parseMarks = marksValidator(test.max_marks)
     const parsed = filled.flatMap(assignment => {
-      const result = marksSchema(test.max_marks).safeParse(values[assignment.student_id])
+      const result = parseMarks(values[assignment.student_id])
       if (!result.success) {
-        invalid[assignment.student_id] = result.error.issues[0]?.message ?? 'Enter valid marks.'
+        invalid[assignment.student_id] = result.message
         return []
       }
       return [{ assignment, marks: result.data }]

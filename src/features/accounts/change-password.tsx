@@ -2,10 +2,11 @@ import { useWorkspaceToast } from '../../components/workspace-notifications'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/button'
 import { Field, FieldLabel, FieldError } from '../../components/ui/field'
-import { Input } from '../../components/ui/input'
-import { verifyCurrentPassword, type Backend } from '../../data/backend'
+import { KeyIcon } from '@phosphor-icons/react/dist/csr/Key'
+import { AccountDialog } from './account-dialog'
+import type { Backend } from '../../data/backend'
 import { collectFieldErrors, type FieldErrors } from '../../lib/field-errors'
-import { PasswordFields } from './password-fields'
+import { PasswordFields, PasswordInput } from './password-fields'
 import { changePasswordSchema } from './validation'
 
 export function ChangePassword({ client }: { client: Backend }) {
@@ -41,17 +42,11 @@ export function ChangePassword({ client }: { client: Backend }) {
     }
     setBusy(true)
     try {
-      if (!(await verifyCurrentPassword(client, current))) {
-        setMessage('Could not verify your current password. Check it and try again.')
-        toast.error('Password unchanged. Check your current password.', { id: 'password-update-error' })
-        return
-      }
       const { error } = await client.auth.updateUser({
         current_password: current,
         password: parsed.data.password,
       })
       if (error) {
-        toast.error('Could not update your password. Check the message below.', { id: 'password-update-error' })
         setMessage(
           error.code === 'weak_password'
             ? 'Choose a less predictable password.'
@@ -62,10 +57,9 @@ export function ChangePassword({ client }: { client: Backend }) {
         return
       }
       setOpen(false)
-      toast.success('Password updated.', { id: 'password-update-error' })
+      toast.success('Password updated.')
     } catch {
       setMessage('Check your connection and try again.')
-      toast.error('Could not update your password. Check your connection.', { id: 'password-update-error' })
     } finally {
       setBusy(false)
     }
@@ -73,8 +67,16 @@ export function ChangePassword({ client }: { client: Backend }) {
   return (
     <section className="people-password-section" aria-label="Password">
       <div><h3>Password</h3><p>Keep your account secure with a strong password.</p></div>
-      {open ? (
-        <form className="people-password-form" onSubmit={submit} aria-busy={busy} noValidate
+      <Button variant="outline" onClick={() => { clear(); setOpen(true) }}>Change password</Button>
+      {open && (
+        <AccountDialog
+          title="Change password"
+          description="Enter your current password and choose a new one."
+          icon={<KeyIcon size={20} />}
+          submitLabel="Save password"
+          busy={busy}
+          onClose={() => { clear(); setOpen(false) }}
+          onSubmit={submit}
           onChange={(event) => {
             const target = event.target
             if (!(target instanceof HTMLInputElement)) return
@@ -87,19 +89,15 @@ export function ChangePassword({ client }: { client: Backend }) {
           }}>
           <Field data-invalid={Boolean(errors.current)}>
             <FieldLabel htmlFor="current-password">Current password</FieldLabel>
-            <Input id="current-password" name="current" type="password" autoComplete="current-password"
+            <PasswordInput label="current password" id="current-password" name="current" autoComplete="current-password"
               required disabled={busy} aria-invalid={Boolean(errors.current)}
               aria-describedby={errors.current ? 'current-password-error' : undefined} />
             {errors.current && <FieldError id="current-password-error">{errors.current}</FieldError>}
           </Field>
           <PasswordFields busy={busy} errors={errors} clear={() => setMessage('')} />
           {message && <p role="alert" className="text-sm text-destructive">{message}</p>}
-          <div className="people-password-actions">
-            <Button type="button" variant="outline" disabled={busy} onClick={() => { clear(); setOpen(false) }}>Cancel</Button>
-            <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save password'}</Button>
-          </div>
-        </form>
-      ) : <Button variant="outline" onClick={() => { clear(); setOpen(true) }}>Change password</Button>}
+        </AccountDialog>
+      )}
     </section>
   )
 }

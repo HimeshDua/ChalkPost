@@ -43,3 +43,14 @@ export function studentRecord(data: ClassroomData, id: string, teacher: boolean)
     })),
   }
 }
+
+export function scoresBySubject<T extends { subject: string }>(scores: readonly T[]) {
+  const subjects = new Map<string, T[]>()
+  for (const score of scores) {
+    const subject = score.subject.trim() || 'Other'
+    const rows = subjects.get(subject) ?? []
+    rows.push(score)
+    subjects.set(subject, rows)
+  }
+  return [...subjects].sort(([a], [b]) => a.localeCompare(b))
+}

@@ -15,12 +15,8 @@ import {
   FieldGroup,
   FieldLabel,
   FieldError,
-  FieldSet,
-  FieldLegend,
 } from '../../components/ui/field'
-import { Radio } from '@base-ui/react/radio'
-import { CheckIcon } from '@phosphor-icons/react'
-import { RadioGroup } from '../../components/ui/radio-group'
+import { AvatarPicker } from '../../components/avatar-picker'
 import { Separator } from '../../components/ui/separator'
 import { collectFieldErrors, type FieldErrors } from '../../lib/field-errors'
 import { accountLimits, profileUpdateSchema } from './validation'
@@ -30,7 +26,8 @@ import { errorMessage, updateMyProfile } from '../../data/backend'
 import type { Backend } from '../../data/backend'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
-import type { Profile } from '../../domain/classroom'
+import type { ClassroomData, Profile } from '../../domain/classroom'
+import { OfflineSettings } from '../../offline/offline-settings'
 import { LogOut } from '../../components/icons'
 import { Mascot, mascotKey, mascotOptions } from '../../components/mascots'
 import type { MascotKey } from '../../components/mascots'
@@ -108,8 +105,8 @@ function ProfileEditor({
 
   return (
     <form onSubmit={save} noValidate>
-      <Card aria-labelledby="profile-details-heading">
-        <CardHeader>
+      <Card aria-labelledby="profile-details-heading" className="gap-0 rounded-xl bg-muted p-1">
+        <CardHeader className="px-3 py-3">
           <CardTitle>
             <h2 id="profile-details-heading">Personal details</h2>
           </CardTitle>
@@ -117,8 +114,8 @@ function ProfileEditor({
             Choose the name and avatar your class sees.
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <FieldGroup>
+        <CardContent className="rounded-t-[var(--radius)] border border-b-0 bg-background p-4 sm:p-5">
+          <FieldGroup className="gap-4">
             <div className="people-profile-preview">
               <Mascot variant={editedAvatar ?? defaultAvatar} size={52} />
               <div>
@@ -135,6 +132,7 @@ function ProfileEditor({
               </FieldLabel>
               <Input
                 id="profile-display-name"
+                className="max-sm:min-h-11 max-sm:text-base"
                 name="displayName"
                 aria-invalid={Boolean(fieldErrors.displayName)}
                 aria-describedby={
@@ -163,45 +161,27 @@ function ProfileEditor({
                 </FieldError>
               )}
             </Field>
-            <FieldSet disabled={busy}>
-              <FieldLegend variant="label">Profile picture</FieldLegend>
-              <RadioGroup
-                className="people-mascot-options"
-                aria-label="Profile picture"
-                value={editedAvatar ?? defaultAvatar}
-                onValueChange={(value) => {
-                  const selected = value as MascotKey
-                  setMessage(null)
-                  setEditedAvatar(selected === defaultAvatar ? null : selected)
-                }}
-              >
-                {mascotOptions.map((option) => (
-                  <Radio.Root
-                    className="people-mascot-choice"
-                    key={option.key}
-                    value={option.key}
-                    disabled={busy}
-                    aria-label={option.label}
-                  >
-                    <Mascot variant={option.key} size={56} />
-                    <span>{option.label}</span>
-                    <Radio.Indicator className="people-mascot-check">
-                      <CheckIcon weight="bold" aria-hidden />
-                    </Radio.Indicator>
-                  </Radio.Root>
-                ))}
-              </RadioGroup>
-            </FieldSet>
+            <AvatarPicker
+              label="Profile picture"
+              options={mascotOptions}
+              value={editedAvatar ?? defaultAvatar}
+              disabled={busy}
+              onChange={(selected) => {
+                setMessage(null)
+                setEditedAvatar(selected === defaultAvatar ? null : selected)
+              }}
+              renderAvatar={(key) => <Mascot variant={key} size={56} />}
+            />
             {fieldErrors.avatarKey && (
               <Notice error>{fieldErrors.avatarKey}</Notice>
             )}
             {message && <Notice error={message.error}>{message.title}</Notice>}
           </FieldGroup>
         </CardContent>
-        <CardFooter className="flex flex-wrap justify-between gap-3">
+        <CardFooter className="flex flex-wrap justify-between gap-3 rounded-b-[var(--radius)] border bg-background px-4 py-3 text-xs text-muted-foreground sm:px-5">
           <span>{hasEdits ? 'Unsaved changes' : ''}</span>
           <Button type="submit" disabled={busy || !hasEdits}>
-            {busy ? 'Saving…' : 'Save changes'}
+            {busy ? 'Saving\u2026' : 'Save changes'}
           </Button>
         </CardFooter>
       </Card>
@@ -215,12 +195,16 @@ export function ProfilePage({
   email,
   signOut,
   refresh,
+  userId,
+  offlineData,
 }: {
   client: Backend
   profile?: Profile
   email: string
   signOut: () => Promise<void>
   refresh: () => Promise<boolean>
+  userId?: string
+  offlineData?: ClassroomData
 }) {
   const toast = useWorkspaceToast()
   const [signingOut, setSigningOut] = useState(false)
@@ -268,6 +252,7 @@ export function ProfilePage({
             <Separator />
             <ChangePassword client={client} />
             <Separator />
+            {userId && <><OfflineSettings key={userId} userId={userId} data={offlineData} /><Separator /></>}
             <div className="people-account-session">
               <div>
                 <h3>Current session</h3>
@@ -282,7 +267,7 @@ export function ProfilePage({
                 onClick={() => void leave()}
               >
                 <LogOut data-icon="inline-start" />
-                {signingOut ? 'Signing out…' : 'Sign out'}
+                {signingOut ? 'Signing out\u2026' : 'Sign out'}
               </Button>
             </div>
           </CardContent>

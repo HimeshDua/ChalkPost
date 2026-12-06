@@ -1,4 +1,4 @@
-export type Class = { id: string; name: string }
+export type Class = { id: string; name: string; avatar_key?: string | null }
 export type Membership = {
   class_id: string
   user_id: string
@@ -14,6 +14,7 @@ export type StudentLogin = {
 }
 export type Question = { text: string }
 export type Test = {
+  revision: number
   id: string
   class_id: string
   title: string
@@ -52,11 +53,18 @@ export type Assignment = {
   approved_at: string | null
   absent_at: string | null
 }
+export type TestHeader = Omit<Test, 'questions' | 'draft_student_ids'>
+export type TestSummary = TestHeader & {
+  recipient_count: number | null
+  pending_count: number
+  assignment_count: number
+  reviewed_count: number
+}
 export type ClassroomData = {
   classes: Class[]
   memberships: Membership[]
   profiles: Profile[]
-  tests: Test[]
+  tests: TestSummary[]
   assignments: Assignment[]
 }
 export type Draft = Pick<Test, 'class_id' | 'title' | 'subject' | 'questions' | 'max_marks' | 'attempt_count'>

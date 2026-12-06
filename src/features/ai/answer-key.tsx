@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { Backend } from '../../data/backend'
 import { Button } from '../../components/ui/button'
 import { SelectField } from '../../components/classroom'
-import { invoke, names, provider, type Provider } from './api'
+import { invoke, names, provider, readGenerationStatus, type Provider } from './api'
 import { ProviderLogo } from './provider-logo'
 
 export function AnswerKey({ client, questions }: { client: Backend; questions: string[] }) {
@@ -23,8 +23,8 @@ export function AnswerKey({ client, questions }: { client: Backend; questions: s
     setError('')
     try {
       if (!model) {
-        const result = await invoke(client, 'generate-questions', { action: 'status' },
-          z.object({ providers: z.array(provider) }), controller.signal)
+        const result = await readGenerationStatus(client, controller.signal)
+        if (controller.signal.aborted) return
         setChoices(result.providers)
         setModel(result.providers[0])
         if (!result.providers.length) setError('Connect a provider in AI settings first.')
@@ -35,6 +35,7 @@ export function AnswerKey({ client, questions }: { client: Backend; questions: s
         const result = await invoke(client, 'generate-questions',
           { action: 'answers', provider: model, questions: batch },
           z.object({ answers: z.array(z.string().min(1)).length(batch.length) }), controller.signal)
+        if (controller.signal.aborted) return
         setAnswers(previous => [...previous, ...result.answers])
       }
     } catch (cause) {

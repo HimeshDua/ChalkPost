@@ -1,4 +1,4 @@
-import { UserCircleIcon } from '@phosphor-icons/react'
+import { UserCircleIcon } from '@phosphor-icons/react/dist/csr/UserCircle'
 import { studentPath } from '../classes/student-record'
 import { buttonVariants } from '../../components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/tooltip'

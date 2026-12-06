@@ -1,3 +1,4 @@
+import { preconnect } from 'react-dom'
 import { toast } from 'sonner'
 import { Dot } from '../../components/dot'
 import { Spinner } from '../../components/ui/spinner'
@@ -27,6 +28,8 @@ import { Brand, Notice } from '../../components/classroom'
 import { signInSchema } from './validation'
 
 export function SignIn({ client }: { client: Backend | null }) {
+  if (client) preconnect(import.meta.env.VITE_SUPABASE_URL, { crossOrigin: 'anonymous' })
+
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})

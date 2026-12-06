@@ -1,3 +1,6 @@
+import { Tabs } from '@base-ui/react/tabs'
+import { Chip } from '../../components/ui/chip'
+import { SubjectLabel } from '../../components/subject-icon'
 import { Mascot } from '../../components/mascots'
 import { BulkMarks } from './bulk-marks'
 import { ResultExport } from './result-export'
@@ -7,7 +10,11 @@ import { MarksInput } from './marks-input'
 import { AnswerKey } from '../ai/answer-key'
 import { QuestionPaper } from './question-paper'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/tooltip'
-import { CheckIcon, CircleNotchIcon, MagnifyingGlassIcon, UserMinusIcon, ArrowCounterClockwiseIcon } from '@phosphor-icons/react'
+import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check'
+import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
+import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
+import { UserMinusIcon } from '@phosphor-icons/react/dist/csr/UserMinus'
+import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise'
 import { useWorkspaceToast } from '../../components/workspace-notifications'
 import { GroupMarks } from './group-marks'
 import { sharedLabel } from '../../domain/classroom'
@@ -36,7 +43,7 @@ import type {
   Membership,
   Test,
 } from '../../domain/classroom'
-import { marksSchema } from './validation'
+import { marksValidator } from './validation'
 import './teacher.css'
 import {
   approveMarks,
@@ -118,7 +125,7 @@ function ReviewRow({
       setBusy(null)
       if (index >= 0)
         requestAnimationFrame(() => {
-          if (!heading?.isConnected || document.activeElement !== document.body)
+          if (!heading?.isConnected || heading.closest('[hidden]') || document.activeElement !== document.body)
             return
           const cells = Array.from(
             list?.querySelectorAll('.tc-review-action-cell') ?? [],
@@ -134,28 +141,19 @@ function ReviewRow({
         })
     }
   }
+
+  const validateMarks = marksValidator(test.max_marks, setMarksError)
+
   function approve(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const parsed = marksSchema(test.max_marks).safeParse(marks)
-    setMarksError(
-      parsed.success
-        ? ''
-        : (parsed.error.issues[0]?.message ?? 'Enter valid marks.'),
-    )
+    const parsed = validateMarks(marks)
     if (!parsed.success) {
       event.currentTarget.querySelector<HTMLInputElement>('input')?.focus()
       return
     }
     void record('marks', () => approveMarks(client, assignment, parsed.data))
   }
-  function validateMarks(value: string) {
-    const parsed = marksSchema(test.max_marks).safeParse(value)
-    setMarksError(
-      parsed.success
-        ? ''
-        : (parsed.error.issues[0]?.message ?? 'Enter valid marks.'),
-    )
-  }
+
   function changeAbsence() {
     void record('absence', () =>
       setAssignmentAbsence(client, assignment, !absent),
@@ -168,7 +166,9 @@ function ReviewRow({
       <Mascot variant={avatar} size={32} />
       <div className="grid min-w-0 justify-items-start gap-1 wrap-anywhere">
         <strong className="text-sm font-semibold">{name}</strong>
-        <Status label={marksStatus(assignment)} />
+        {marksStatus(assignment) === 'Awaiting marks'
+          ? <span className="sr-only">Awaiting marks</span>
+          : <Status label={marksStatus(assignment)} />}
         {assignment.group_label && <small>{sharedLabel(assignment)}</small>}
         {assignment.submitted_marks !== null && !absent && ((approved === null && !marks.trim()) || Number(approved ?? marks) !== assignment.submitted_marks) && (
           <small>Submitted {assignment.submitted_marks} / {test.max_marks}</small>
@@ -225,12 +225,13 @@ function ReviewRow({
                   maxLength={32}
                   required
                   value={marks}
-                  placeholder="?"
+                  placeholder="—"
                   onChange={(event) => {
                     const value = event.target.value
                     setMarks(value)
                     setError('')
-                    if (marksError) validateMarks(value)
+                    if (!value) setMarksError('')
+                    else if (marksError || Number(value) > test.max_marks) validateMarks(value)
                   }}
                   onBlur={(event) => {
                     if (event.target.value.trim()) validateMarks(event.target.value)
@@ -240,16 +241,23 @@ function ReviewRow({
                 <label aria-hidden="true" htmlFor={`marks-${assignment.student_id}`}>/ {test.max_marks}</label>
               </div>
             </Field>
-            <Button type="submit" size="sm" disabled={busy !== null}>
-              {busy === 'marks' ? <CircleNotchIcon className="motion-safe:animate-spin" aria-hidden /> : <CheckIcon aria-hidden />}
-              {busy === 'marks' ? 'Saving…' : assignment.submitted_marks === null ? 'Save' : 'Approve'}
-            </Button>
+            <Tooltip>
+              <TooltipTrigger
+                type="submit" render={<Button size="sm" variant={marks.trim() ? 'default' : 'outline'} />}
+                disabled={busy !== null}
+                aria-label={assignment.submitted_marks === null ? `Save marks for ${name}` : `Approve marks for ${name}`}
+              >
+                {busy === 'marks' ? <CircleNotchIcon className="motion-safe:animate-spin" aria-hidden /> : <CheckIcon aria-hidden />}
+                {assignment.submitted_marks === null ? <span className="sr-only">Save</span> : 'Approve'}
+              </TooltipTrigger>
+              <TooltipContent>{assignment.submitted_marks === null ? 'Save marks' : 'Approve marks'}</TooltipContent>
+            </Tooltip>
             <Tooltip>
               <TooltipTrigger
                 render={<Button variant="outline" type="button" />}
                 disabled={busy !== null}
                 onClick={changeAbsence}
-                aria-label={`Mark ${name} absent`}
+                aria-label={`Mark absent for ${name}`}
                 className="tc-absence"
               >
                 {busy === 'absence' ? <CircleNotchIcon className="motion-safe:animate-spin" aria-hidden /> : <UserMinusIcon aria-hidden />}
@@ -280,6 +288,14 @@ export function MarksReview({
   const [search, setSearch] = useState('')
   const [conflict, setConflict] = useState('')
   const [bulk, setBulk] = useState(false)
+  const [openedKey, setOpenedKey] = useState(false)
+  function closeBulk() {
+    setBulk(false)
+    requestAnimationFrame(() => {
+      const target = document.getElementById('bulk-trigger') ?? document.getElementById('marks-heading')
+      target?.focus()
+    })
+  }
   const all = data.assignments.filter(
     (assignment) => assignment.test_id === test.id,
   )
@@ -289,6 +305,8 @@ export function MarksReview({
       .map((member) => [member.user_id, member]),
   )
   const avatars = new Map(data.profiles.map(profile => [profile.user_id, profile.avatar_key]))
+  const pendingCount = all.filter(item => marksStatus(item) === 'Pending review').length
+  const className = data.classes.find(group => group.id === test.class_id)?.name
   const query = search.trim().toLowerCase()
   const visible = new Set(
     all.filter(
@@ -313,118 +331,126 @@ export function MarksReview({
           <div className="min-w-0">
             <h1 className="tc-review-title">{test.title}</h1>
             <div className="tc-review-details">
-              <span className="tc-review-subject">{test.subject}</span>
+              <span className="tc-review-subject"><SubjectLabel subject={test.subject} /></span>
+              {className && <span>{className}</span>}
               {test.published_at && (
                 <time dateTime={test.published_at}>Assigned {dateLabel(test.published_at)}</time>
               )}
-              <span>{test.max_marks} total marks</span>
+              <span>{test.max_marks} marks</span>
             </div>
           </div>
           <div className="tc-test-actions">
             <StudentLink testId={test.id} />
-            <ResultExport data={data} tests={[test]} title={test.title} />
+            <ResultExport compact data={data} tests={[test]} title={test.title} />
           </div>
         </div>
       </header>
-      <div className="tc-review-layout">
-        <div className="tc-review-main">
+      <Tabs.Root defaultValue="marks" className="tc-review-layout" onValueChange={value => {
+        if (value === 'answers') setOpenedKey(true)
+      }}>
+        <Tabs.List aria-label="Test details" className="class-record-tabs">
+          <Tabs.Tab value="marks">Marks <Chip label={String(all.length)} /></Tabs.Tab>
+          <Tabs.Tab value="questions">Questions <Chip label={String(test.questions.length)} /></Tabs.Tab>
+          {test.questions.length > 0 && <Tabs.Tab value="answers">Answer key</Tabs.Tab>}
+        </Tabs.List>
+        <Tabs.Panel value="marks" keepMounted className="tc-review-main">
           <section className="tc-section" aria-labelledby="marks-heading">
             {conflict && <Notice error>{conflict}</Notice>}
             <Card className="tc-panel tc-review-list">
-              <div className="flex items-center justify-between gap-2 px-3 py-2.5">
-                <h2 id="marks-heading" tabIndex={-1} className="flex items-center gap-2">
-                  Student marks
-                  {complete && visible.size > 0 && <Dot pose="cheer" compact />}
-                </h2>
-                {all.length > 1 && (
-                  <span role="status" className="text-xs text-muted-foreground">
-                    {visible.size !== all.length && `${visible.size} of `}{all.length} students
-                  </span>
+              <h2 id="marks-heading" tabIndex={-1} className="sr-only focus:not-sr-only">Student marks</h2>
+              <div className="tc-mark-sheet">
+                {bulk && <BulkMarks client={client} assignments={entries} roster={roster} test={test} refresh={refresh} onClose={closeBulk} />}
+                {!bulk && (all.length > 0 || query || pendingOnly) && (
+                  <div className="tc-review-tools">
+                    {(all.length > 1 || query) && <div className="relative min-w-0 tc-mark-search">
+                      <FieldLabel htmlFor="review-search" className="sr-only">
+                        Search students
+                      </FieldLabel>
+                      <MagnifyingGlassIcon aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        className="pl-9"
+                        id="review-search"
+                        type="search"
+                        placeholder="Search students"
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                      />
+                    </div>}
+                    {(pendingCount > 0 || pendingOnly) && (
+                      <CheckOption checked={pendingOnly} onChange={setPendingOnly}>
+                        Pending review ({pendingCount})
+                      </CheckOption>
+                    )}
+                    <span role="status" className="sr-only">{visible.size} of {all.length} students</span>
+                    {complete && visible.size > 0 && <Dot pose="cheer" compact />}
+                    {all.some(item => item.approved_marks === null && !item.absent_at) && (
+                      <Button id="bulk-trigger" className="tc-bulk-trigger" type="button" variant="outline" onClick={() => setBulk(true)}>Bulk entry</Button>
+                    )}
+                  </div>
+                )}
+                <Table hidden={bulk || !visible.size} aria-labelledby="marks-heading">
+                  <TableHeader className="sr-only">
+                    <TableRow>
+                      <TableHead>Student</TableHead>
+                      <TableHead>Marks and actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {entries.map((assignment) => (
+                      <ReviewRow
+                        key={`${assignment.student_id}/${assignment.submitted_at}/${assignment.absent_at}`}
+                        visible={visible.has(assignment)}
+                        assignment={assignment}
+                        student={roster.get(assignment.student_id)}
+                        avatar={avatars.get(assignment.student_id)}
+                        test={test}
+                        client={client}
+                        refresh={refresh}
+                        reportConflict={setConflict}
+                      />
+                    ))}
+                  </TableBody>
+                </Table>
+                {!bulk && !visible.size && (
+                  <Empty
+                    pose={query ? 'search' : pendingOnly ? 'sleep' : 'peek'}
+                    title={
+                      query
+                        ? 'No matching students'
+                        : pendingOnly
+                          ? 'No marks to review'
+                          : 'No students assigned'
+                    }
+                    description={
+                      query
+                        ? 'Try another name or clear your search.'
+                        : pendingOnly
+                          ? 'Submitted marks that still need approval will appear here.'
+                          : 'Students assigned to this test will appear here.'
+                    }
+                    action={(query || pendingOnly) && (
+                      <Button variant="outline" onClick={() => {
+                        setSearch('')
+                        setPendingOnly(false)
+                        document.getElementById('review-search')?.focus()
+                      }}>Clear filters</Button>
+                    )}
+                  />
                 )}
               </div>
-              {!bulk && all.some(item => item.approved_marks === null && !item.absent_at) && (
-                <div className="px-3 pb-3"><Button type="button" variant="outline" onClick={() => setBulk(true)}>Enter marks in bulk</Button></div>
-              )}
-              {bulk && <BulkMarks client={client} assignments={entries} roster={roster} test={test} refresh={refresh} onClose={() => setBulk(false)} />}
-              {!bulk && (all.length > 1 || query || pendingOnly) && (
-                <div className="tc-review-tools">
-                  <div className="relative min-w-0">
-                    <FieldLabel htmlFor="review-search" className="sr-only">
-                      Search students
-                    </FieldLabel>
-                    <MagnifyingGlassIcon aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      className="pl-9"
-                      id="review-search"
-                      type="search"
-                      placeholder="Search students"
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                    />
-                  </div>
-                  <CheckOption checked={pendingOnly} onChange={setPendingOnly}>
-                    Pending review only
-                  </CheckOption>
-                </div>
-              )}
-              <Table hidden={bulk || !visible.size} aria-labelledby="marks-heading">
-                <TableHeader className="sr-only">
-                  <TableRow>
-                    <TableHead>Student</TableHead>
-                    <TableHead>Marks and actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {entries.map((assignment) => (
-                    <ReviewRow
-                      key={`${assignment.student_id}/${assignment.submitted_at}/${assignment.absent_at}`}
-                      visible={visible.has(assignment)}
-                      assignment={assignment}
-                      student={roster.get(assignment.student_id)}
-                      avatar={avatars.get(assignment.student_id)}
-                      test={test}
-                      client={client}
-                      refresh={refresh}
-                      reportConflict={setConflict}
-                    />
-                  ))}
-                </TableBody>
-              </Table>
-              {!bulk && !visible.size && (
-                <Empty
-                  pose={query ? 'search' : pendingOnly ? 'sleep' : 'peek'}
-                  title={
-                    query
-                      ? 'No matching students'
-                      : pendingOnly
-                        ? 'No marks to review'
-                        : 'No students assigned'
-                  }
-                  description={
-                    query
-                      ? 'Try another name or clear your search.'
-                      : pendingOnly
-                        ? 'Submitted marks that still need approval will appear here.'
-                        : 'Students assigned to this test will appear here.'
-                  }
-                  action={(query || pendingOnly) && (
-                    <Button variant="outline" onClick={() => {
-                      setSearch('')
-                      setPendingOnly(false)
-                      document.getElementById('review-search')?.focus()
-                    }}>Clear filters</Button>
-                  )}
-                />
-              )}
             </Card>
           </section>
           <GroupMarks key={test.id} client={client} test={test} assignments={all} roster={roster} refresh={refresh} />
-        </div>
-        <div className="grid min-w-0 content-start gap-3">
-          <QuestionPaper test={test} headingId="review-questions-heading" showAssignedDate={false} />
-          <AnswerKey key={test.id} client={client} questions={test.questions.map(q => q.text)} />
-        </div>
-      </div>
+        </Tabs.Panel>
+        <Tabs.Panel value="questions" keepMounted className="tc-review-paper">
+          <QuestionPaper test={test} headingId="review-questions-heading" showAssignedDate={false} formatChoices />
+        </Tabs.Panel>
+        {test.questions.length > 0 && (
+          <Tabs.Panel value="answers" keepMounted className="min-w-0">
+            {openedKey && <AnswerKey key={test.id} client={client} questions={test.questions.map(q => q.text)} />}
+          </Tabs.Panel>
+        )}
+      </Tabs.Root>
     </div>
   )
 }

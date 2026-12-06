@@ -3,7 +3,8 @@ import { MarksInput } from './marks-input'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useWorkspaceToast } from '../../components/workspace-notifications'
 import type { Assignment, GroupResult, Membership, Test } from '../../domain/classroom'
-import { errorMessage, type Backend } from '../../data/backend'
+import { errorMessage, needsAssignmentRefresh, type Backend } from '../../data/backend'
+import { loadPages } from '../../data/load-pages'
 import { CheckOption, Notice, SelectField } from '../../components/classroom'
 import { Button } from '../../components/ui/button'
 import { Card, CardContent } from '../../components/ui/card'
@@ -39,25 +40,28 @@ export function GroupMarks({ client, test, assignments, roster, refresh }: Props
   const [retrying, setRetrying] = useState(false)
   const [historyAttempt, setHistoryAttempt] = useState(0)
   const retry = useRef<{ body: string; id: string } | null>(null)
-  const version = assignments
-    .map((a) => a.group_id)
-    .filter(Boolean)
-    .sort()
-    .join(',')
+  const version = [...new Set(assignments.flatMap(a => a.group_id ? [a.group_id] : []))].sort().join(',')
   useEffect(() => {
     if (!version) return
-    let active = true
-    client.rpc('get_test_groups', { p_test_id: test.id }).then(({ data, error }) => {
-      if (active) {
-        setRetrying(false)
-        setLoadError(Boolean(error))
-        setHistory(data ?? [])
-      }
-    })
-    return () => {
-      active = false
-    }
-  }, [client, test.id, version, assignments.length, historyAttempt])
+    const controller = new AbortController()
+    const signal = controller.signal
+    void loadPages((from, to) =>
+      client.rpc('get_test_groups', { p_test_id: test.id })
+        .order('approved_at').order('group_id').range(from, to).abortSignal(signal), signal)
+      .then(rows => {
+        if (!signal.aborted) {
+          setLoadError(false)
+          setHistory(rows)
+        }
+      })
+      .catch(() => {
+        if (!signal.aborted) setLoadError(true)
+      })
+      .finally(() => {
+        if (!signal.aborted) setRetrying(false)
+      })
+    return () => controller.abort()
+  }, [client, test.id, version, historyAttempt])
   const name = (id: string) => roster.get(id)?.display_name ?? 'Former student'
   const eligible = assignments.filter(
     (a) => a.approved_marks === null && !a.absent_at && roster.has(a.student_id),
@@ -148,6 +152,7 @@ export function GroupMarks({ client, test, assignments, roster, refresh }: Props
       toast.error('Shared marks weren’t approved. Check the details and try again.', { id: notification })
       setErrors({ save: errorMessage(error) })
       setReview('')
+      if (needsAssignmentRefresh(error)) await refresh()
     } finally {
       setBusy(false)
     }

@@ -1,4 +1,7 @@
-import { ClipboardTextIcon, PencilSimpleIcon, TrayIcon, UsersIcon } from '@phosphor-icons/react'
+import { ClipboardTextIcon } from '@phosphor-icons/react/dist/csr/ClipboardText'
+import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple'
+import { TrayIcon } from '@phosphor-icons/react/dist/csr/Tray'
+import { UsersIcon } from '@phosphor-icons/react/dist/csr/Users'
 import './activity-stats.css'
 
 const metrics = {

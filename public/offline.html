@@ -10,9 +10,9 @@
     <style>
       * { box-sizing: border-box; }
       body { margin: 0; min-height: 100svh; display: grid; place-items: center; background: #fff; color: #171717; font: 16px/1.6 system-ui, sans-serif; padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
-      main { width: 100%; max-width: 420px; }
+      main { width: 100%; max-width: 38rem; }
       .brand { margin: 0 0 48px; font-size: 18px; font-weight: 650; }
-      h1 { margin: 0 0 12px; font-size: 28px; font-weight: 650; line-height: 1.2; letter-spacing: -.025em; }
+      h1 { margin: 0 0 14px; font-size: clamp(1.875rem, 4vw, 2.75rem); font-weight: 600; line-height: 1.12; letter-spacing: -.035em; }
       p { margin: 0; color: #555; }
       button { margin-top: 24px; padding: 10px 18px; min-height: 44px; border: 1px solid #1461c3; border-radius: 10px; background: #1461c3; color: #fff; font: 600 14px/1.5 system-ui, sans-serif; cursor: pointer; touch-action: manipulation; }
       button:active { background: #104d9b; }
@@ -24,7 +24,7 @@
     <main>
       <p class="brand">ChalkPost</p>
       <h1>You’re offline</h1>
-      <p>Connect to the internet to load your classroom, tests and marks.</p>
+      <p>This app version isn’t available offline yet. Connect to the internet and try again to load ChalkPost.</p>
       <button type="button" onclick="window.location.reload()">Try again</button>
     </main>
   </body>

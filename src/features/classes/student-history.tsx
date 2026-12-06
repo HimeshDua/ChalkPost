@@ -1,11 +1,13 @@
+import { SubjectIcon, SubjectLabel } from '../../components/subject-icon'
 import { useRef, useState } from 'react'
-import { CaretRightIcon, MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react'
-import { Empty, Status } from '../../components/classroom'
+import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight'
+import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
+import { XIcon } from '@phosphor-icons/react/dist/csr/X'
+import { Empty, SelectField, Status } from '../../components/classroom'
 import { ListPagination } from '../../components/list-pagination'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import { Input } from '../../components/ui/input'
-import { NativeSelect, NativeSelectOption } from '../../components/ui/native-select'
 import { dateLabel, gradeResult, marksStatus, sharedLabel } from '../../domain/classroom'
 import { paginate } from '../../lib/paginate'
 import type { studentRecord } from './student-record'
@@ -15,16 +17,24 @@ type Rows = NonNullable<ReturnType<typeof studentRecord>>['history']
 const statuses = ['Approved', 'Pending review', 'Awaiting marks', 'Absent']
 
 function Filter({ label, options, value, change }: {
-  label: string
+  label: 'subject' | 'status' | 'grade'
   options: string[]
   value: string
   change: (value: string) => void
 }) {
+  // Keep the active filter visible if a refresh removes its last matching row.
+  const choices = value && !options.includes(value) ? [...options, value] : options
+  const prefix = 'option:'
   return (
-    <NativeSelect aria-label={'Filter by ' + label} value={value} onChange={e => change(e.target.value)}>
-      <NativeSelectOption value="">All {label === 'status' ? 'statuses' : label + 's'}</NativeSelectOption>
-      {options.map(option => <NativeSelectOption key={option} value={option}>{option}</NativeSelectOption>)}
-    </NativeSelect>
+    <SelectField hideLabel label={'Filter by ' + label} value={value ? prefix + value : 'all'}
+      onChange={id => change(id === 'all' ? '' : id.slice(prefix.length))}
+      options={[
+        { id: 'all', name: 'All ' + (label === 'status' ? 'statuses' : label + 's') },
+        ...choices.map(option => ({
+          id: prefix + option, name: option,
+          icon: label === 'subject' ? <SubjectIcon subject={option} size={18} /> : undefined,
+        })),
+      ]} />
   )
 }
 
@@ -91,12 +101,12 @@ export function StudentHistory({ rows, multipleClasses }: { rows: Rows; multiple
             <tr key={row.id}>
               <th scope="row">
                 <a href={row.href}>{row.title}</a>
-                <small>{[row.subject, multipleClasses && row.classroom, dateLabel(row.date), sharedLabel(row.assignment)].filter(Boolean).join(' · ')}</small>
+                <small><SubjectLabel subject={row.subject} /> &middot; {[multipleClasses && row.classroom, dateLabel(row.date), sharedLabel(row.assignment)].filter(Boolean).join(' \u00b7 ')}</small>
               </th>
               <td><Status label={row.status} /></td>
-              <td><small aria-hidden="true">Marks</small><strong>{row.mark ?? '–'}</strong> <span className="text-muted-foreground">/ {row.maximum}</span></td>
-              <td><small aria-hidden="true">Score</small>{row.result ? row.result.percentage + '%' : '–'}</td>
-              <td><small aria-hidden="true">Grade</small>{row.result ? <span className="record-letter cp-label cp-label-blue">{row.result.grade}</span> : '–'}</td>
+              <td><small aria-hidden="true">Marks</small><strong>{row.mark ?? '\u2013'}</strong> {row.mark !== null && <span className="text-muted-foreground">/ {row.maximum}</span>}</td>
+              <td><small aria-hidden="true">Score</small>{row.result ? row.result.percentage + '%' : '\u2013'}</td>
+              <td><small aria-hidden="true">Grade</small>{row.result ? <span className="record-letter cp-label cp-label-blue">{row.result.grade}</span> : '\u2013'}</td>
               <td aria-hidden="true"><CaretRightIcon /></td>
             </tr>
           ))}</tbody>

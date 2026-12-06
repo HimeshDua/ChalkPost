@@ -24,7 +24,7 @@ export function PageHeader({
   action,
 }: {
   title: ReactNode
-  description?: string
+  description?: ReactNode
   action?: ReactNode
 }) {
   return (
@@ -86,6 +86,7 @@ export function ActionLink({ href, children }: { href: string; children: ReactNo
 
 export function SelectField({
   label,
+  hideLabel = false,
   options,
   value,
   onChange,
@@ -94,7 +95,8 @@ export function SelectField({
   className,
 }: {
   label: string
-  options: { id: string; name: string }[]
+  hideLabel?: boolean
+  options: { id: string; name: string; icon?: ReactNode; triggerLabel?: string }[]
   value: string
   onChange: (value: string) => void
   isDisabled?: boolean
@@ -102,10 +104,11 @@ export function SelectField({
   error?: string
 }) {
   const errorId = useId()
-  const selectedValue = options.some(item => item.id === value) ? value : null
+  const selected = options.find(item => item.id === value)
+  const selectedValue = selected?.id ?? null
   return (
     <Field className={cn('min-w-0', className)} data-invalid={Boolean(error)} data-disabled={isDisabled}>
-      <FieldLabel htmlFor={errorId + '-select'}>{label}</FieldLabel>
+      {!hideLabel && <FieldLabel htmlFor={errorId + '-select'}>{label}</FieldLabel>}
       <Select
         items={options.map(item => ({ value: item.id, label: item.name }))}
         value={selectedValue}
@@ -115,16 +118,33 @@ export function SelectField({
         }}
       >
         <SelectTrigger
-          className="w-full py-1"
+          className={cn('w-full py-1', selected?.icon && 'gap-2.5')}
           id={errorId + '-select'}
+          aria-label={hideLabel ? label : undefined}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? errorId : undefined}
         >
-          <SelectValue placeholder={'Select ' + label.toLowerCase()} />
+          {selected?.icon}
+          <SelectValue className={selected?.icon ? 'min-w-0 flex-1 text-left' : undefined} placeholder={'Select ' + label.toLowerCase()}>
+            {selected?.triggerLabel}
+          </SelectValue>
         </SelectTrigger>
         <SelectContent align="start" alignItemWithTrigger={false}>
           <SelectGroup>
-            {options.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}
+            {options.map(item => (
+              <SelectItem
+                key={item.id}
+                value={item.id}
+                className={item.icon ? 'min-h-10 py-2 [@media(any-pointer:coarse)]:min-h-11' : undefined}
+              >
+                {item.icon ? (
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    {item.icon}
+                    <span className="min-w-0 wrap-anywhere">{item.name}</span>
+                  </span>
+                ) : item.name}
+              </SelectItem>
+            ))}
             {options.length === 0 && <SelectItem value="" disabled>No options available</SelectItem>}
           </SelectGroup>
         </SelectContent>

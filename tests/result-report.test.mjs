@@ -22,8 +22,18 @@ test('class performance normalizes test maxima and excludes absent, pending and 
   equal(summary.approved, 2)
   equal(summary.assigned, 4)
   equal(summary.absent, 1)
+  equal(summary.pending, 1)
   deepEqual(summary.bands.map(band => band.count), [1, 0, 0, 1])
   equal(performanceSummary([], tests).average, null)
+})
+
+test('chart buckets run lowest to highest and include scores on each boundary exactly once', () => {
+  const scores = [0, 39.99, 40, 59.99, 60, 79.99, 80, 90, 100]
+  const rows = scores.map((marks, index) => assignment('b', String(index), marks))
+  const { bands } = performanceSummary(rows, tests)
+  deepEqual(bands.map(({ axisLabel, count }) => [axisLabel, count]), [
+    ['<40%', 2], ['40–<60%', 2], ['60–<80%', 2], ['80%+', 3],
+  ])
 })
 
 test('exports show zero marks but leave pending and absent grades empty', () => {

@@ -1,23 +1,27 @@
 import { useState } from 'react'
 import { Collapsible } from '@base-ui/react/collapsible'
 import { Menu } from '@base-ui/react/menu'
-import { ChartLineUpIcon, CaretUpDownIcon, UserCircleIcon } from '@phosphor-icons/react'
-import { FileValidation, Students, Bookshelf, Sparkles, ChevronRight, LogOut } from '../components/icons'
+import { ChartLineUpIcon } from '@phosphor-icons/react/dist/csr/ChartLineUp'
+import { CaretUpDownIcon } from '@phosphor-icons/react/dist/csr/CaretUpDown'
+import { UserCircleIcon } from '@phosphor-icons/react/dist/csr/UserCircle'
+import { TestPaper, Users, BookOpen, Settings, Moon, ChevronRight, LogOut } from '../components/icons'
+import { ClassAvatar } from '../components/class-avatar'
 import { Mascot } from '../components/mascots'
-import type { Destination } from './destinations'
-import { ThemeToggle } from './theme-toggle'
+import type { Class } from '../domain/classroom'
+import { useTheme } from './theme-toggle'
 import {
-  Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupLabel,
+  Sidebar, SidebarContent, SidebarFooter, SidebarGroup,
   SidebarHeader, SidebarMenu, SidebarMenuAction, SidebarMenuButton, SidebarMenuItem,
-  SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, SidebarRail, useSidebar,
+  SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, SidebarMenuSkeleton, SidebarRail, useSidebar,
 } from '../components/ui/sidebar'
 
-export function WorkspaceSidebar({ home, route, teacher, hasAccess, classes, name, role, email, avatar, signOut }: {
+export function WorkspaceSidebar({ home, route, teacher, hasAccess, loading, classes, name, role, email, avatar, signOut }: {
   home: string
   route: string
   teacher: boolean
   hasAccess: boolean
-  classes: Destination[]
+  loading: boolean
+  classes: Class[]
   name: string
   role: string
   email: string
@@ -25,17 +29,18 @@ export function WorkspaceSidebar({ home, route, teacher, hasAccess, classes, nam
   signOut: () => Promise<void>
 }) {
   const { setOpenMobile, isMobile } = useSidebar()
+  const { dark, changeTheme } = useTheme()
   const [signingOut, setSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState('')
   const nav = teacher
     ? [
-        { href: '/tests', label: 'Tests', icon: FileValidation },
-        { href: '/classes', label: 'Classes', icon: Students },
-        { href: '/library', label: 'Subject library', icon: Bookshelf },
-        { href: '/providers', label: 'AI settings', icon: Sparkles },
+        { href: '/tests', label: 'Tests', icon: TestPaper },
+        { href: '/classes', label: 'Classes', icon: Users },
+        { href: '/library', label: 'Subject library', icon: BookOpen },
+        { href: '/providers', label: 'AI settings', icon: Settings },
       ]
     : [
-        { href: '/my-tests', label: 'My tests', icon: FileValidation },
+        { href: '/my-tests', label: 'My tests', icon: TestPaper },
         { href: '/my-progress', label: 'My progress', icon: ChartLineUpIcon },
       ]
 
@@ -71,8 +76,8 @@ export function WorkspaceSidebar({ home, route, teacher, hasAccess, classes, nam
         </SidebarHeader>
         <SidebarContent role="navigation" aria-label="Workspace">
           <SidebarGroup>
-            <SidebarGroupLabel>Workspace</SidebarGroupLabel>
             <SidebarMenu>
+              {loading && [0, 1, 2].map(i => <SidebarMenuItem key={i}><SidebarMenuSkeleton showIcon /></SidebarMenuItem>)}
               {hasAccess && nav.map(({ href, label, icon: Icon }) => {
                 const active = route === href || route.startsWith(href + '/') || (href === '/classes' && route.startsWith('/students/'))
                 const link = (
@@ -89,13 +94,15 @@ export function WorkspaceSidebar({ home, route, teacher, hasAccess, classes, nam
                     </Collapsible.Trigger>
                     <Collapsible.Panel>
                       <SidebarMenuSub>
-                        {classes.map((item) => (
-                          <SidebarMenuSubItem key={item.href}>
-                            <SidebarMenuSubButton isActive={route === item.href} render={<a href={'#' + item.href} aria-current={route === item.href ? 'page' : undefined} title={item.label} />}>
-                              <span className="roster-name">{item.label}</span>
+                        {classes.map(group => {
+                          const href = '/classes/' + group.id
+                          return <SidebarMenuSubItem key={group.id}>
+                            <SidebarMenuSubButton isActive={route === href} render={<a href={'#' + href} aria-current={route === href ? 'page' : undefined} title={group.name} />}>
+                              <ClassAvatar classId={group.id} avatarKey={group.avatar_key} />
+                              <span className="roster-name">{group.name}</span>
                             </SidebarMenuSubButton>
                           </SidebarMenuSubItem>
-                        ))}
+                        })}
                       </SidebarMenuSub>
                     </Collapsible.Panel>
                   </Collapsible.Root>
@@ -105,7 +112,6 @@ export function WorkspaceSidebar({ home, route, teacher, hasAccess, classes, nam
           </SidebarGroup>
         </SidebarContent>
         <SidebarFooter>
-          <SidebarMenu><SidebarMenuItem><ThemeToggle /></SidebarMenuItem></SidebarMenu>
           {signOutError && <p className="sidebar-account-error" role="alert">{signOutError}</p>}
           <SidebarMenu>
             <SidebarMenuItem>
@@ -121,6 +127,12 @@ export function WorkspaceSidebar({ home, route, teacher, hasAccess, classes, nam
                       <div className="sidebar-account-summary"><strong>{name}</strong><span>{email}</span></div>
                       <Menu.Separator className="sidebar-account-separator" />
                       <Menu.Item className="sidebar-account-item" render={<a href="#/profile" />} onClick={() => setOpenMobile(false)}><UserCircleIcon aria-hidden="true" />Profile</Menu.Item>
+                      <Menu.CheckboxItem className="sidebar-account-item" checked={dark} onCheckedChange={changeTheme} closeOnClick={false}>
+                        <Moon />
+                        Dark mode
+                        <span className="sidebar-theme-switch" aria-hidden="true" />
+                      </Menu.CheckboxItem>
+                      <Menu.Separator className="sidebar-account-separator" />
                       <Menu.Item className="sidebar-account-item" disabled={signingOut} onClick={handleSignOut}><LogOut />{signingOut ? 'Signing out…' : 'Sign out'}</Menu.Item>
                     </Menu.Popup>
                   </Menu.Positioner>

@@ -1,5 +1,7 @@
+import { SubjectLabel } from '../../components/subject-icon'
 import { useState } from 'react'
-import { BellIcon, CheckIcon } from '@phosphor-icons/react'
+import { BellIcon } from '@phosphor-icons/react/dist/csr/Bell'
+import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import { Chip } from '../../components/ui/chip'
@@ -67,7 +69,7 @@ export function StudentOverview({ dashboard, studentId }: { dashboard: Dashboard
             {recent.map(row => {
               const result = gradeResult(row.marks, row.maximum)
               return <li key={row.id}><a href={row.href}>
-                <span><strong>{row.title}</strong><small>{row.subject} · {row.marks} / {row.maximum} marks</small></span>
+                <span><strong>{row.title}</strong><small><SubjectLabel subject={row.subject} /> · {row.marks} / {row.maximum} marks</small></span>
                 <span><strong>{result.percentage}%</strong><small>Grade {result.grade}</small></span>
               </a></li>
             })}

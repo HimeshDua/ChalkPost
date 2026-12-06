@@ -1,22 +1,10 @@
-export function ClassAvatar({ name }: { name: string }) {
-  const label = name.trim().replace(/^class\s+/i, '').normalize().toUpperCase()
-  const words = label.match(/[\p{L}\p{N}\p{M}]+/gu) ?? []
-  const first = words[0] ?? ''
-  const last = words.length > 1 ? words[words.length - 1] : ''
-  const initials = /^\d/.test(first)
-    ? first.slice(0, last ? 2 : 3) + (Array.from(last)[0] ?? '')
-    : [first, last].map(word => Array.from(word)[0]).join('')
+import { classEmblemFor } from '../domain/class-avatar'
+import { cn } from '../lib/utils'
 
-  let hue = 0
-  for (const char of label) hue = (hue * 31 + char.charCodeAt(0) * 137) % 360
-
+export function ClassAvatar({ classId, avatarKey, className }: { classId: string; avatarKey?: string | null; className?: string }) {
   return (
-    <span
-      aria-hidden="true"
-      className="roster-avatar grid shrink-0 place-items-center rounded-full leading-none font-semibold"
-      style={{ backgroundColor: `oklch(92% 0.045 ${hue})`, color: `oklch(34% 0.09 ${hue})` }}
-    >
-      {initials || '#'}
-    </span>
+    <img alt="" draggable={false} width={32} height={32}
+      src={'/class-emblems/' + classEmblemFor(classId, avatarKey) + '.svg'}
+      className={cn('roster-avatar size-8 shrink-0 rounded-full', className)} />
   )
 }

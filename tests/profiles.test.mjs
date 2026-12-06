@@ -70,6 +70,7 @@ test('profile and roster database permissions', async (context) => {
   `, [classroom, otherClassroom, teacher, otherTeacher, student, otherStudent, mixed]);
   await migration('20261205000200_profiles_and_class_rosters.sql');
   await migration('20261206120000_profile_pictures.sql');
+  await migration('20261206140500_student_login_lookup.sql');
 
   await context.test('backfills existing memberships and provisions a later user once', async () => {
     assert.deepEqual((await profileRows()).map(({ display_name, avatar_key }) => [display_name, avatar_key]), [
@@ -150,6 +151,24 @@ test('profile and roster database permissions', async (context) => {
     await assert.rejects(canManage(classroom, student), { code: '42501' });
     await assert.rejects(canResetPassword(classroom, student), { code: '42501' });
     await assert.rejects(profileRows(), { code: '42501' });
+  });
+
+  await context.test('student contact returns only the requested class member and enforces teacher access', async () => {
+    const contact = user => rows('select * from public.list_class_student_logins($1, $2)', [classroom, user]);
+    await assume(teacher);
+    const roster = await logins(classroom);
+    for (const login of roster) {
+      assert.deepEqual(await contact(login.student_id), [login]);
+    }
+    assert.deepEqual(await contact(otherStudent), []);
+    assert.deepEqual(await contact(teacher), []);
+    assert.deepEqual(await contact(null), []);
+    await assume(otherTeacher);
+    await assert.rejects(contact(student), { code: '42501' });
+    await assume(student);
+    await assert.rejects(contact(student), { code: '42501' });
+    await db.exec('set role anon');
+    await assert.rejects(contact(student), { code: '42501' });
   });
 
   await context.test('password reset requires teaching every class the target attends', async () => {

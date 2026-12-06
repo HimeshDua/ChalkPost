@@ -1,10 +1,16 @@
 import { Menu } from '@base-ui/react/menu'
-import { CaretDownIcon, DotsThreeIcon, KeyIcon, TrashIcon } from '@phosphor-icons/react'
+import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown'
+import { DotsThreeIcon } from '@phosphor-icons/react/dist/csr/DotsThree'
+import { KeyIcon } from '@phosphor-icons/react/dist/csr/Key'
+import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash'
 import { Chip } from '../../components/ui/chip'
 import { keyMatchesProvider } from '../../../supabase/functions/_shared/provider-key-format.ts'
 import { ProviderLogo } from './provider-logo'
 import { useWorkspaceToast } from '../../components/workspace-notifications'
 import { useEffect, useRef, useState } from 'react'
+import { useOnReturn } from '../../hooks/use-on-return'
+import { LoadingRegion, LoadingRows } from '../../components/loading-layout'
+import { PageState } from '../../components/page-state'
 import type { Backend } from '../../data/backend'
 import { PageHeader, Notice, SelectField } from '../../components/classroom'
 import { Card, CardFooter } from '../../components/ui/card'
@@ -12,7 +18,6 @@ import { Button } from '../../components/ui/button'
 import { Plus } from '../../components/icons'
 import { Input } from '../../components/ui/input'
 import { Field, FieldError, FieldGroup, FieldLabel } from '../../components/ui/field'
-import { Skeleton } from '../../components/ui/skeleton'
 import { invoke, names, provider, settings, type Provider } from './api'
 import { z } from 'zod'
 import {
@@ -44,23 +49,30 @@ export function Providers({ client }: { client: Backend }) {
   const toast = useWorkspaceToast()
   const [state, setState] = useState<z.infer<typeof settings>>()
   const [busy, setBusy] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [attempt, retry] = useState(0)
   const active = useRef<AbortController | null>(null)
   useEffect(() => {
     const controller = new AbortController()
     active.current = controller
-    setState(undefined)
+    setLoading(true)
     setError('')
     invoke(client, 'teacher-providers', { action: 'status' }, settings, controller.signal)
       .then((data) => {
         if (!controller.signal.aborted) setState(data)
       })
-      .catch((cause) => {
-        if (!controller.signal.aborted) setError(cause.message)
+      .catch(() => {
+        if (!controller.signal.aborted) setError('Could not update AI settings. Check your connection and try again.')
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
   }, [client, attempt])
+  useOnReturn(() => {
+    if (!busy && !loading) retry((value) => value + 1)
+  })
   async function update(id: Provider, action: KeyAction) {
     if (busy) return
     setBusy(true)
@@ -104,8 +116,17 @@ export function Providers({ client }: { client: Backend }) {
       if (!signal?.aborted) setBusy(false)
     }
   }
+  if (!state && error) {
+    return (
+      <PageState
+        title="Could not load AI settings"
+        description="Check your connection, then try again to see your saved providers and models."
+        action={<Button disabled={loading} onClick={() => retry((value) => value + 1)}>Try again</Button>}
+      />
+    )
+  }
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="min-w-0">
       <PageHeader
         title="AI settings"
         description="Choose a provider and model for question generation."
@@ -113,12 +134,17 @@ export function Providers({ client }: { client: Backend }) {
       {error && (
         <Notice error>
           {error}
-          <Button variant="outline" onClick={() => retry((x) => x + 1)}>
-            Retry
+          <Button variant="outline" disabled={loading} onClick={() => retry((x) => x + 1)}>
+            Try again
           </Button>
         </Notice>
       )}
-      {!state && !error && <Skeleton className="h-40" aria-label="Loading settings" />}
+      {!state && !error && (
+        <LoadingRegion label="Loading AI settings">
+          <Card className="gap-0 px-4 py-0"><LoadingRows count={4} avatar /></Card>
+        </LoadingRegion>
+      )}
+      {state && loading && <p role="status" className="mb-3 text-sm text-muted-foreground">Updating AI settings…</p>}
       {state && (
         <Card className="gap-0 py-0">
           <div className="divide-y">
@@ -129,7 +155,7 @@ export function Providers({ client }: { client: Backend }) {
                 own={state.personal.includes(id)}
                 shared={state.shared.includes(id)}
                 selected={state.selected[id]}
-                busy={busy}
+                busy={busy || loading}
                 update={update}
                 loadModels={models}
               />

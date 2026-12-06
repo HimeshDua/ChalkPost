@@ -9,6 +9,7 @@ export function useOnReturn(callback: () => void) {
       away = true
     }
     function resume() {
+      if (!navigator.onLine) return
       if (document.hidden) return leave()
       if (!away) return
       away = false
