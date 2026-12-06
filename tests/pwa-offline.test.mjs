@@ -5,7 +5,7 @@ import vm from 'node:vm'
 
 const source = await readFile(new URL('../public/sw.js', import.meta.url), 'utf8')
 
-function worker({ offline = false, offlinePage = true, installStatus = 200 } = {}) {
+function worker({ offline = false, offlinePage = true, installStatus = 200, contentType = "text/html" } = {}) {
   const handlers = new Map()
   const writes = []
   const deleted = []
@@ -17,7 +17,7 @@ function worker({ offline = false, offlinePage = true, installStatus = 200 } = {
     fetch: async (request, options) => {
       fetched.push({ request, options })
       if (offline) throw new Error('Network unavailable')
-      return new Response(typeof request === 'string' ? 'Public offline page' : 'Private classroom page', { status: installStatus })
+      return new Response(typeof request === 'string' ? 'Public offline page' : 'Private classroom page', { status: installStatus, headers: { "Content-Type": contentType } })
     },
     caches: {
       open: async () => ({
@@ -63,6 +63,10 @@ test('install only caches the public offline document without credentials', asyn
   await sw.lifecycle('install')
   assert.deepEqual(sw.writes, [{ url: '/offline.html', body: 'Public offline page' }])
   assert.equal(sw.fetched[0].options.credentials, 'omit')
+  assert.equal(sw.fetched[0].options.redirect, 'error')
+  const invalid = worker({ contentType: 'application/json' })
+  await assert.rejects(invalid.lifecycle('install'), /Offline page unavailable/)
+  assert.deepEqual(invalid.writes, [])
   const failure = worker({ installStatus: 500 })
   await assert.rejects(failure.lifecycle('install'), /Offline page unavailable/)
   assert.deepEqual(failure.writes, [])
@@ -82,6 +86,7 @@ test('worker leaves API calls, mutations, assets and cross-origin traffic untouc
   const sw = worker()
   for (const request of [
     { mode: 'cors', url: 'https://chalkpost.example/rest/v1/tests' },
+    { mode: 'navigate', url: 'https://chalkpost.example/materials/notes.pdf' },
     { mode: 'navigate', method: 'POST' },
     { mode: 'no-cors', url: 'https://chalkpost.example/assets/app.js' },
     { mode: 'navigate', url: 'https://private-api.example/' },

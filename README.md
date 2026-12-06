@@ -20,6 +20,12 @@ For a five-question paper, choose **Any 4 of 5** to let students skip one questi
 
 The editor keeps recovery copies on the current device for up to seven days. Save a draft to keep it in Supabase. On shared devices, use separate browser profiles. Notification read state is also local. The installed app needs a connection for classroom data. Offline navigation shows a retry page.
 
+## Install on a phone
+
+Open the deployed HTTPS site. On Android, use the browser menu to install ChalkPost. On iPhone, use Safari’s Share menu and **Add to Home Screen**. The installed app uses the same classroom and permissions.
+
+Keep the editor open if the connection drops. Reopening offline shows a reconnect page. **Try again** returns to the original route once the connection is back. Saving, assigning and submitting marks require a connection. The app does not queue marks for later submission.
+
 ## Run locally
 
 Use Node.js 24 and npm. For a new backend, complete [Supabase setup](#use-supabase-free) first.

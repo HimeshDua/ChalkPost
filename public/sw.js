@@ -3,8 +3,8 @@ const OFFLINE_PAGE = '/offline.html'
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
-    const response = await fetch(OFFLINE_PAGE, { cache: 'reload', credentials: 'omit' })
-    if (!response.ok) throw new Error('Offline page unavailable')
+    const response = await fetch(OFFLINE_PAGE, { cache: 'reload', credentials: 'omit', redirect: 'error' })
+    if (response.status !== 200 || response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'text/html') throw new Error('Offline page unavailable')
     const cache = await caches.open(OFFLINE_CACHE)
     await cache.put(OFFLINE_PAGE, response)
   })())
@@ -22,7 +22,9 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const request = event.request
   // Never cache authenticated pages, API responses, files, assets or mutations.
-  if (request.method !== 'GET' || request.mode !== 'navigate' || new URL(request.url).origin !== self.location.origin) return
+  const url = new URL(request.url)
+  if (url.pathname !== '/' && url.pathname !== '/index.html') return
+  if (request.method !== 'GET' || request.mode !== 'navigate' || url.origin !== self.location.origin) return
   event.respondWith((async () => {
     try {
       return await fetch(request)
