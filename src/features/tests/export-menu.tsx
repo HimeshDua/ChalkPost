@@ -4,7 +4,8 @@ import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown'
 import { FileCsvIcon } from '@phosphor-icons/react/dist/csr/FileCsv'
 import { FilePdfIcon } from '@phosphor-icons/react/dist/csr/FilePdf'
 import { FileZipIcon } from '@phosphor-icons/react/dist/csr/FileZip'
-import { useState } from 'react'
+import { feedbackForAction } from '../../lib/haptics'
+import { useRef, useState } from 'react'
 import { Button } from '../../components/ui/button'
 import { useWorkspaceToast } from '../../components/workspace-notifications'
 import { exportFile, type ExportFormat, type ExportSource } from './export-files'
@@ -18,11 +19,13 @@ const formats = [
 export function ExportMenu({ label, disabled, ...source }: ExportSource & { label: string; disabled: boolean }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const container = useRef<HTMLDivElement>(null)
   const toast = useWorkspaceToast()
   const name = 'Export ' + label
 
   async function download(format: ExportFormat) {
     if (busy || disabled) return
+    const feedback = feedbackForAction(container.current)
     setBusy(true)
     try {
       const { filename, content } = await exportFile(format, source)
@@ -36,6 +39,7 @@ export function ExportMenu({ label, disabled, ...source }: ExportSource & { labe
         window.setTimeout(() => URL.revokeObjectURL(url), 60000)
       }
     } catch {
+      feedback('error')
       toast.error(`Could not export ${label} as ${format.toUpperCase()}. Try again or choose another format.`)
     } finally {
       setBusy(false)
@@ -44,7 +48,7 @@ export function ExportMenu({ label, disabled, ...source }: ExportSource & { labe
 
   return (
     // Keep one toolbar item when Base UI inserts focus guards around the open trigger.
-    <div className="export-menu inline-flex shrink-0">
+    <div ref={container} className="export-menu inline-flex shrink-0">
       <Menu.Root modal={false} open={open} onOpenChange={next => setOpen(next && !busy)}>
         <Menu.Trigger render={<Button type="button" variant="outline" />}
           aria-label={busy ? 'Export in progress' : name} aria-busy={busy} aria-disabled={busy || undefined} disabled={disabled}

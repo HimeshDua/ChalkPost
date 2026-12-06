@@ -1,7 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="app.chalkpost.mobile" android:versionCode="3" android:versionName="1.2">
+    package="app.chalkpost.mobile" android:versionCode="9" android:versionName="1.5.3-test">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
     <application android:label="ChalkPost" android:icon="@drawable/dot"
         android:allowBackup="false" android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">

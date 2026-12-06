@@ -55,6 +55,7 @@ import { Chip } from '../../components/ui/chip'
 import { formatQuestion, hasQuestionContent, isQuestionTypeLocked, optionLabels, readQuestion } from './question-text'
 import { optionalAttemptCount, testEditorSchema, testLimits } from './validation'
 import './teacher.css'
+import { feedbackForAction } from '../../lib/haptics'
 import { saveDraft, publishTest, errorMessage } from '../../data/backend'
 import { ArrowRight, Plus, Trash2 } from '../../components/icons'
 import {
@@ -314,7 +315,8 @@ export function TestEditor({
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy || recovery || batchRunning.current || batchNotice) return
-    if (!batchIds.length) { setError('Choose at least one batch.'); return }
+    const feedback = feedbackForAction(event.currentTarget)
+    if (!batchIds.length) { setError('Choose at least one batch.'); feedback('error'); return }
     if (offlineRef.current) {
       setConfirmOpen(false)
       setError(reconnectMessage)
@@ -328,15 +330,20 @@ export function TestEditor({
     setConfirmOpen(false)
     if (copyOnly && publish) return
     if (missingBatch || (publish && multiple && emptyBatches.length)) {
+      feedback('error')
       setError('Review the selected batches before continuing.')
       return
     }
     const parsed = validate(publish)
-    if (!parsed.success) return
+    if (!parsed.success) { feedback('error'); return }
     setBusy(true)
     setSaveAction(publish ? 'publish' : 'draft')
     const notification = toast.loading(publish ? 'Assigning test…' : 'Saving draft…')
     setError('')
+    function reportSaved(message: string) {
+      toast.success(message, { id: notification })
+      feedback('success')
+    }
     try {
       const { recipients } = parsed.data
       const draft = { ...parsed.data.draft, attempt_count: attemptCount }
@@ -367,6 +374,7 @@ export function TestEditor({
         })
         if (!mounted.current) return
         if (result.kind === 'stopped') {
+          feedback('error')
           const nameOf = (target: string) => selectedBatches.find(group => group.id === target)?.name ?? target
           const completed = result.completed.map(item => nameOf(item.classId)).join(', ')
           const remaining = result.remainingClassIds.map(nameOf).join(', ')
@@ -377,14 +385,14 @@ export function TestEditor({
           setBatchIds(result.remainingClassIds)
           writeRecovery(localRecoveryStorage, localKey, { ...recoveryData, batchIds: result.remainingClassIds, classId: result.remainingClassIds[0] ?? '', batchNotice: message })
           toast.dismiss(notification)
-          if (!offlineRef.current) await refresh()
+          if (!offlineRef.current) await refresh().catch(() => false)
           return
         }
         savedSuccessfully.current = true
         clearRecovery(localRecoveryStorage, localKey)
         clearRecovery(localRecoveryStorage, localKey + ':generation')
-        toast.success(publish ? 'Test assigned to ' + batchIds.length + ' batches.' : batchIds.length + ' drafts saved.', { id: notification })
-        if (!offlineRef.current) await refresh()
+        reportSaved(publish ? 'Test assigned to ' + batchIds.length + ' batches.' : batchIds.length + ' drafts saved.')
+        if (!offlineRef.current) await refresh().catch(() => false)
         if (mounted.current && window.location.hash === editorRoute) window.location.hash = '/tests'
         return
       }
@@ -398,9 +406,11 @@ export function TestEditor({
             : await saveDraft(client, id, draft, recipients, saved.expectedRecipients, saved.revision)
       const snapshot = { id: savedId, revision, expectedRecipients: recipients }
       setSaved(snapshot)
-      if (offlineRef.current) {
-        setError(reconnectMessage)
-        toast.error(reconnectMessage, { id: notification })
+      if (publish && offlineRef.current) {
+        const message = 'Draft saved. Reconnect to assign this test.'
+        setError(message)
+        feedback('error')
+        toast.error(message, { id: notification })
         return
       }
       if (publish) {
@@ -408,21 +418,17 @@ export function TestEditor({
         attemptedPublish.current = { id: savedId, revision, request }
         await publishTest(client, savedId, recipients, draft, revision)
       }
-      if (offlineRef.current) {
-        setError(reconnectMessage)
-        toast.error(reconnectMessage, { id: notification })
-        return
-      }
       savedSuccessfully.current = true
       clearRecovery(localRecoveryStorage, localKey)
       clearRecovery(localRecoveryStorage, localKey + ':generation')
-      toast.success(publish ? 'Test assigned.' : 'Draft saved.', { id: notification })
-      const refreshed = await refresh()
-      if (!offlineRef.current && window.location.hash === editorRoute) {
+      reportSaved(publish ? 'Test assigned.' : 'Draft saved.')
+      const refreshed = !offlineRef.current && await refresh().catch(() => false)
+      if (mounted.current && window.location.hash === editorRoute) {
         window.location.hash =
           publish && refreshed ? teacherTestPath(savedId, true) : '/tests'
       }
     } catch (cause) {
+      feedback('error')
       const conflict = typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === '40001'
       if (conflict) setConflictDetected(true)
       // A different teacher may have published while this form was open.
@@ -959,9 +965,10 @@ export function TestEditor({
                     selectedClass ? 'test-assignment-status' : undefined
                   }
                   disabled={busy || offline || copyOnly || !canAssign}
-                  onClick={() => {
+                  onClick={event => {
                     if (offlineRef.current) return
                     if (validate(true).success) setConfirmOpen(true)
+                    else feedbackForAction(event.currentTarget)('error')
                   }}
                 >
                   {busy ? 'Saving…' : 'Assign test'}

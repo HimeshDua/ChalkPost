@@ -10,6 +10,7 @@ import { Input } from '../../components/ui/input'
 import { Spinner } from '../../components/ui/spinner'
 import type { Backend } from '../../data/backend'
 import { collectFieldErrors, type FieldErrors } from '../../lib/field-errors'
+import { feedbackForAction } from '../../lib/haptics'
 import { PasswordFields } from '../accounts/password-fields'
 import { accountLimits } from '../accounts/validation'
 import { teacherClassesSchema, teacherSchema } from './teacher-validation'
@@ -58,8 +59,9 @@ export function AddTeacher({ client }: { client: Backend }) {
     return () => { active = false }
   }, [client, retry])
 
-  async function signOut() {
+  async function signOut(origin: HTMLElement) {
     if (busy || signingOut) return
+    const feedback = feedbackForAction(origin)
     setSigningOut(true)
     setSignOutError('')
     try {
@@ -73,6 +75,7 @@ export function AddTeacher({ client }: { client: Backend }) {
       setFormKey(key => key + 1)
     } catch {
       setSignOutError('Could not sign out. Check your connection and try again.')
+      feedback('error')
     } finally {
       setSigningOut(false)
     }
@@ -82,6 +85,7 @@ export function AddTeacher({ client }: { client: Backend }) {
     event.preventDefault()
     if (busy || signingOut || classes.kind !== 'ready' || !classes.classes.length) return
     const form = event.currentTarget
+    const feedback = feedbackForAction(form)
     const values = new FormData(form)
     const parsed = teacherSchema.safeParse({ ...Object.fromEntries(values), classIds: selected })
     setError('')
@@ -91,6 +95,7 @@ export function AddTeacher({ client }: { client: Backend }) {
       setErrors(issues)
       const target = issues.displayName ? 'displayName' : issues.email ? 'email' : issues.password ? 'password' : issues.confirmPassword ? 'confirmPassword' : 'classIds'
       form.querySelector<HTMLElement>('[name="' + target + '"]')?.focus()
+      feedback('error')
       return
     }
     setErrors({})
@@ -101,11 +106,13 @@ export function AddTeacher({ client }: { client: Backend }) {
       if (!z.object({ ok: z.literal(true) }).safeParse(result).success) {
         throw new Error('The server did not confirm creation. Check whether this email already has an account before trying again.')
       }
+      feedback('success')
       setCreated({ name: displayName, email, classCount: classIds.length })
       setSelected([])
       setFormKey(key => key + 1)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not add this teacher. Try again.')
+      feedback('error')
     } finally {
       setBusy(false)
     }
@@ -116,7 +123,7 @@ export function AddTeacher({ client }: { client: Backend }) {
     <div className="min-h-dvh bg-background text-foreground">
       <header className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-4 px-4 py-5 sm:px-6">
         <Brand />
-        <Button variant="outline" className="min-h-11" disabled={disabled} onClick={() => void signOut()}>
+        <Button variant="outline" className="min-h-11" disabled={disabled} onClick={event => void signOut(event.currentTarget)}>
           {signingOut ? 'Signing out…' : 'Sign out'}
         </Button>
       </header>

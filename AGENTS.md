@@ -10,6 +10,7 @@ Apply these skills automatically when designing, implementing, debugging or revi
 - Use `mobile-native` for new screens and mobile interactions. Account for touch, safe areas, browser bars, scrolling and the open keyboard. Keep actions reachable in browser and installed mode.
 - Use both mobile skills for responsiveness fixes and reviews.
 - Use `pwa-review` for PWA audits, release reviews and changes to installation, offline behavior, caching or standalone mode.
+- For haptics, use `find-haptic-opportunities` to choose meaningful actions and `web-haptics` for implementation guidance. Reuse the shared feedback helper. Keep ordinary taps quiet.
 
 If a skill is missing from the current catalog, read its instructions from ~/.agents/skills/<skill>/SKILL.md in WSL Ubuntu. Report any unavailable skill.
 

@@ -12,6 +12,7 @@ import {
   Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger,
 } from '../../components/ui/dialog'
 import { useWorkspaceToast } from '../../components/workspace-notifications'
+import { feedbackForAction } from '../../lib/haptics'
 
 export function ClassAvatarEditor({ group, client, refresh }: {
   group: Class
@@ -37,6 +38,7 @@ export function ClassAvatarEditor({ group, client, refresh }: {
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy || !dirty) return
+    const feedback = feedbackForAction(event.currentTarget)
     setBusy(true)
     setMessage(null)
     try {
@@ -50,12 +52,16 @@ export function ClassAvatarEditor({ group, client, refresh }: {
       const refreshed = await refresh()
       if (refreshed) {
         setSaved(null)
-        setOpen(false)
         toast.success('Class emblem saved.')
+        feedback('success')
+        setOpen(false)
+      } else {
+        setMessage({ text: 'Class emblem saved. Refresh the page to update all class views.', error: false })
+        feedback('success')
       }
-      else setMessage({ text: 'Class emblem saved. Refresh the page to update all class views.', error: false })
     } catch (cause) {
       setMessage({ text: errorMessage(cause), error: true })
+      feedback('error')
     } finally {
       setBusy(false)
     }

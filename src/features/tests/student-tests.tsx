@@ -9,6 +9,7 @@ import type { studentDashboard } from './student-dashboard'
 import { QuestionPaper } from './question-paper'
 import { Dot } from '../../components/dot'
 import { useWorkspaceToast } from '../../components/workspace-notifications'
+import { feedbackForAction } from '../../lib/haptics'
 import { dateLabel, sharedLabel } from '../../domain/classroom'
 import { studentTestPath } from './test-link'
 import { marksValidator } from './validation'
@@ -264,11 +265,13 @@ export function StudentTest({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy) return
+    if (busy || unchanged) return
+    const feedback = feedbackForAction(event.currentTarget)
     const parsed = validateMarks(
       new FormData(event.currentTarget).get('marks'),
     )
     if (!parsed.success) {
+      feedback('error')
       event.currentTarget.querySelector<HTMLInputElement>('input')?.focus()
       return
     }
@@ -279,11 +282,14 @@ export function StudentTest({
     try {
       await submitMarks(client, test.id, parsed.data)
       toast.success('Marks submitted for teacher approval.', { id: notification })
-      await refresh()
+      feedback('success')
+      await refresh().catch(() => false)
     } catch (cause) {
-      toast.error(needsAssignmentRefresh(cause) ? 'This test changed. Review the latest details.' : 'Marks weren’t submitted. Try again.', { id: notification })
+      const conflict = needsAssignmentRefresh(cause)
+      toast.error(conflict ? 'This test changed. Review the latest details.' : 'Marks weren’t submitted. Try again.', { id: notification })
       setError(errorMessage(cause))
-      if (needsAssignmentRefresh(cause)) await refresh()
+      feedback('error')
+      if (conflict) await refresh().catch(() => false)
     } finally {
       setBusy(false)
     }

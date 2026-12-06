@@ -1,3 +1,4 @@
+import { feedbackForAction, outcomeFeedback } from '../../lib/haptics'
 import { WorkspaceHeading } from '../../components/workspace-heading'
 import { Tabs } from '@base-ui/react/tabs'
 import { Chip, GradeChip } from '../../components/ui/chip'
@@ -19,8 +20,7 @@ import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowC
 import { useWorkspaceToast } from '../../components/workspace-notifications'
 import { GroupMarks } from './group-marks'
 import { sharedLabel } from '../../domain/classroom'
-import { useState } from 'react'
-import type { FormEvent } from 'react'
+import { useMemo, useState } from 'react'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import {
@@ -66,6 +66,13 @@ type SaveProps = {
   data: ClassroomData
   refresh: () => Promise<boolean>
 }
+type MarksEdit = {
+  submittedAt: Assignment['submitted_at']
+  value?: string
+  rejected?: string
+  validation?: string
+}
+
 function ReviewRow({
   visible,
   assignment,
@@ -86,19 +93,32 @@ function ReviewRow({
   reportConflict: (message: string) => void
 }) {
   const toast = useWorkspaceToast()
-  const [marks, setMarks] = useState(
-    assignment.submitted_marks?.toString() ?? '',
-  )
+  const [edit, setEdit] = useState<MarksEdit>()
+  const [outdatedAt, setOutdatedAt] = useState<Assignment['submitted_at']>()
+  const submittedAt = assignment.submitted_at
+  const currentEdit = edit?.submittedAt === submittedAt ? edit : undefined
+  const marks = currentEdit?.value ?? assignment.submitted_marks?.toString() ?? ''
+  const rejectedEdit = currentEdit?.rejected
+  const marksError = currentEdit?.validation
+  const outdated = outdatedAt === submittedAt
+  const submissionNotice = outdated ? 'Reload this test to see the latest marks before approving.'
+    : !currentEdit && edit?.value !== undefined ? 'The student submitted new marks. Review the updated score.' : ''
+  function updateEdit(change: Omit<MarksEdit, 'submittedAt'>) {
+    setEdit({ ...currentEdit, ...change, submittedAt })
+  }
+  const parseMarks = useMemo(() => marksValidator(test.max_marks), [test.max_marks])
+  const parsed = parseMarks(marks)
   const [busy, setBusy] = useState<'marks' | 'absence' | null>(null)
   const [error, setError] = useState('')
-  const [marksError, setMarksError] = useState('')
-  const [rejectedEdit, setRejectedEdit] = useState('')
+
   const approved = assignment.approved_marks
   const absent = assignment.absent_at !== null
   const name = student?.display_name ?? 'Student'
+  const canSave = parsed.success && !rejectedEdit && !outdated && busy === null
   async function record(
     kind: 'marks' | 'absence',
     action: () => Promise<void>,
+    advance = false,
   ) {
     if (busy) return
     setBusy(kind)
@@ -107,58 +127,60 @@ function ReviewRow({
     const notification = toast.loading(kind === 'absence' ? 'Updating attendance…' : 'Saving marks…')
     const heading = document.getElementById('marks-heading')
     const list = heading?.closest('section')
-    const rows = Array.from(
-      list?.querySelectorAll('.tc-review-action-cell') ?? [],
-    )
-    const index = rows.findIndex((row) => row.contains(document.activeElement))
+    const inputId = 'marks-' + assignment.student_id
+    const inputs = Array.from(list?.querySelectorAll<HTMLInputElement>('.tc-marks-form input') ?? [])
+    const index = inputs.findIndex(input => input.id === inputId)
+    const following = index < 0 ? [] : inputs.slice(index + 1).map(input => input.id)
+    const trigger = document.activeElement
+    const route = window.location.hash
+    const feedback = feedbackForAction(document.getElementById('review-row-' + assignment.student_id))
+    let saved = false
     try {
       await action()
+      saved = true
       toast.success(kind === 'absence' ? 'Attendance updated.' : 'Marks saved.', { id: notification })
-      await refresh()
+      if (kind === 'marks') feedback('success')
+      await refresh().catch(() => false)
     } catch (cause) {
       toast.error(
         needsAssignmentRefresh(cause) ? 'This student’s marks changed. Review the latest details.' : kind === 'absence' ? 'Attendance wasn’t updated. Try again.' : 'Marks weren’t saved. Try again.',
         { id: notification },
       )
+      feedback('error')
       if (needsAssignmentRefresh(cause)) {
+        if (kind === 'marks' && typeof cause === 'object' && cause && 'code' in cause && cause.code === '40001') {
+          setOutdatedAt(submittedAt)
+        }
         reportConflict(errorMessage(cause))
-        await refresh()
+        await refresh().catch(() => false)
       } else setError(errorMessage(cause))
     } finally {
       setBusy(null)
-      if (index >= 0)
-        requestAnimationFrame(() => {
-          if (!heading?.isConnected || heading.closest('[hidden]') || document.activeElement !== document.body)
-            return
-          const cells = Array.from(
-            list?.querySelectorAll('.tc-review-action-cell') ?? [],
-          )
-          const next = cells
-            .slice(index)
-            .concat(cells.slice(0, index))
-            .map((cell) =>
-              cell.querySelector<HTMLElement>('input:enabled, button:enabled'),
-            )
-            .find(Boolean)
-          ;(next ?? heading).focus()
-        })
+      requestAnimationFrame(() => {
+        if (window.location.hash !== route || !heading?.isConnected || heading.closest('[hidden]') ||
+          (document.activeElement !== document.body && document.activeElement !== trigger)) return
+        const row = document.getElementById('review-row-' + assignment.student_id)
+        const current = document.getElementById(inputId)
+        if (!saved && current && !current.matches(':disabled')) {
+          current.focus()
+          return
+        }
+        const next = advance && saved && following.map(id => document.getElementById(id))
+          .find(input => input && !input.matches(':disabled') && !input.closest('[hidden]'))
+        ;(next || row?.querySelector<HTMLElement>('a, button:enabled') || heading).focus()
+      })
     }
   }
 
-  const validateMarks = marksValidator(test.max_marks, setMarksError)
-
-  function approve(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (rejectedEdit) {
-      event.currentTarget.querySelector<HTMLInputElement>('input')?.focus()
+  function approve(advance: boolean) {
+    if (busy || outdated) return
+    if (rejectedEdit || !parsed.success) {
+      if (!rejectedEdit) updateEdit({ validation: parsed.message })
+      outcomeFeedback('error')
+      document.getElementById('marks-' + assignment.student_id)?.focus()
       return
     }
-    const parsed = validateMarks(marks)
-    if (!parsed.success) {
-      event.currentTarget.querySelector<HTMLInputElement>('input')?.focus()
-      return
-    }
-    void record('marks', () => approveMarks(client, assignment, parsed.data))
+    void record('marks', () => approveMarks(client, assignment, parsed.data), advance)
   }
 
   function changeAbsence() {
@@ -184,7 +206,7 @@ function ReviewRow({
     </div>
   )
   return (
-    <TableRow className="tc-review-row" data-result={approved !== null ? 'approved' : absent ? 'absent' : 'pending'}>
+    <TableRow id={'review-row-' + assignment.student_id} className="tc-review-row" data-result={approved !== null ? 'approved' : absent ? 'absent' : 'pending'}>
       <TableHead scope="row" className="tc-name">
         {student?.role === 'student' ? (
           <a
@@ -217,7 +239,7 @@ function ReviewRow({
             {busy === 'absence' ? 'Restoring…' : 'Undo absence'}
           </Button>
         ) : (
-          <form className="tc-marks-form" onSubmit={approve} noValidate aria-busy={busy !== null}>
+          <form className="tc-marks-form" onSubmit={event => { event.preventDefault(); approve(false) }} noValidate aria-busy={busy !== null}>
             <Field data-invalid={Boolean(rejectedEdit || marksError)}>
               <FieldLabel className="sr-only" htmlFor={`marks-${assignment.student_id}`}>
                 Marks for {name} out of {test.max_marks}, up to two decimal places
@@ -225,9 +247,15 @@ function ReviewRow({
               <div className="tc-score-input">
                 <MarksInput
                   id={`marks-${assignment.student_id}`}
-                  onRejectedValue={message => setRejectedEdit(message + (marks ? ' Re-enter the score to save.' : ''))}
+                  enterKeyHint="next"
+                  onKeyDown={event => {
+                    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+                    event.preventDefault()
+                    if (!event.repeat) approve(true)
+                  }}
+                  onRejectedValue={message => updateEdit({ rejected: message + (marks ? ' Re-enter the score to save.' : '') })}
                   aria-invalid={Boolean(rejectedEdit || marksError)}
-                  aria-describedby={rejectedEdit || marksError ? `marks-error-${assignment.student_id}` : undefined}
+                  aria-describedby={rejectedEdit || marksError ? `marks-error-${assignment.student_id}` : submissionNotice ? `marks-notice-${assignment.student_id}` : undefined}
                   type="text"
                   maxLength={32}
                   required
@@ -235,15 +263,16 @@ function ReviewRow({
                   placeholder="—"
                   onChange={(event) => {
                     const value = event.target.value
-                    setRejectedEdit('')
-                    setMarks(value)
+                    updateEdit({ value, rejected: '', validation: value && (marksError || Number(value) > test.max_marks) ? parseMarks(value).message : '' })
                     setError('')
-                    if (!value) setMarksError('')
-                    else if (marksError || Number(value) > test.max_marks) validateMarks(value)
                   }}
                   onBlur={(event) => {
-                    if (!event.target.value.trim()) setRejectedEdit('')
-                    else if (!rejectedEdit) validateMarks(event.target.value)
+                    if (!event.target.value.trim()) {
+                      if (rejectedEdit) updateEdit({ rejected: '' })
+                    } else if (!rejectedEdit) {
+                      const validation = parseMarks(event.target.value).message
+                      if (validation !== (marksError ?? '')) updateEdit({ validation })
+                    }
                   }}
                   disabled={busy !== null}
                 />
@@ -252,8 +281,8 @@ function ReviewRow({
             </Field>
             <Tooltip>
               <TooltipTrigger
-                type="submit" className="tc-row-save" render={<Button size="sm" variant={marks.trim() ? 'default' : 'outline'} />}
-                disabled={busy !== null}
+                type="submit" className="tc-row-save" render={<Button size="sm" variant={parsed.success && !rejectedEdit && !outdated ? 'default' : 'outline'} disabled={!canSave} />}
+                disabled={!canSave}
                 aria-label={assignment.submitted_marks === null ? `Save marks for ${name}` : `Approve marks for ${name}`}
               >
                 {busy === 'marks' ? <CircleNotchIcon className="motion-safe:animate-spin" aria-hidden /> : <CheckIcon aria-hidden />}
@@ -274,6 +303,7 @@ function ReviewRow({
               </TooltipTrigger>
               <TooltipContent>Mark absent</TooltipContent>
             </Tooltip>
+            {submissionNotice && <p id={`marks-notice-${assignment.student_id}`} role="status" className="col-span-full text-xs text-muted-foreground">{submissionNotice}</p>}
             {(rejectedEdit || marksError) && (
               <FieldError className="col-span-full text-left text-xs" id={`marks-error-${assignment.student_id}`}>
                 {rejectedEdit || marksError}
@@ -414,7 +444,7 @@ export function MarksReview({
                   <TableBody>
                     {entries.map((assignment) => (
                       <ReviewRow
-                        key={`${assignment.student_id}/${assignment.submitted_at}/${assignment.absent_at}`}
+                        key={`${assignment.student_id}/${assignment.absent_at}`}
                         visible={visible.has(assignment)}
                         assignment={assignment}
                         student={roster.get(assignment.student_id)}

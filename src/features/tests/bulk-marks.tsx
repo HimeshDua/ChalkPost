@@ -8,6 +8,7 @@ import { approveMarks, errorMessage, needsAssignmentRefresh, type Backend } from
 import { Button } from '../../components/ui/button'
 import { Field, FieldError, FieldLabel } from '../../components/ui/field'
 import { Notice } from '../../components/classroom'
+import { feedbackForAction } from '../../lib/haptics'
 import { MarksInput } from './marks-input'
 import { marksValidator } from './validation'
 
@@ -28,7 +29,9 @@ export function BulkMarks({ assignments, avatars, roster, test, client, refresh,
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy || blocked || !filled.length) return
+    const feedback = feedbackForAction(event.currentTarget)
     if (rejected.size) {
+      feedback('error')
       document.getElementById('bulk-' + [...rejected][0])?.focus()
       return
     }
@@ -44,6 +47,7 @@ export function BulkMarks({ assignments, avatars, roster, test, client, refresh,
     })
     setErrors(invalid)
     if (Object.keys(invalid).length) {
+      feedback('error')
       requestAnimationFrame(() => document.getElementById('bulk-' + Object.keys(invalid)[0])?.focus())
       return
     }
@@ -56,13 +60,17 @@ export function BulkMarks({ assignments, avatars, roster, test, client, refresh,
         completed++
         setSaved(current => new Set([...current, assignment.student_id]))
       }
-      const updated = await refresh()
-      setMessage(`${completed} ${completed === 1 ? 'result' : 'results'} approved.${updated ? '' : ' Refresh the page to see the latest results.'}`)
+      const approvalMessage = `${completed} ${completed === 1 ? 'result' : 'results'} approved.`
+      setMessage(approvalMessage)
+      feedback('success')
+      const updated = await refresh().catch(() => false)
+      if (!updated) setMessage(approvalMessage + ' Refresh the page to see the latest results.')
     } catch (cause) {
       const conflict = needsAssignmentRefresh(cause)
       setBlocked(conflict)
       setErrors({ save: `${completed} ${completed === 1 ? 'result was' : 'results were'} approved before saving stopped. ${errorMessage(cause)}${conflict ? ' Close bulk entry and reopen it to review the latest marks.' : ' Saved results will be skipped when you retry.'}` })
-      await refresh()
+      feedback('error')
+      await refresh().catch(() => false)
     } finally {
       setBusy(false)
     }

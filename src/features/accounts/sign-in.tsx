@@ -17,6 +17,7 @@ import {
   FieldError,
 } from '../../components/ui/field'
 import { collectFieldErrors, type FieldErrors } from '../../lib/field-errors'
+import { feedbackForAction } from '../../lib/haptics'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Input } from '../../components/ui/input'
@@ -54,6 +55,7 @@ export function SignIn({ client }: { client: Backend | null }) {
     event.preventDefault()
     if (!client || busy) return
     const element = event.currentTarget
+    const feedback = feedbackForAction(element)
     const form = new FormData(element)
     const parsed = signInSchema.safeParse({
       email: form.get('email'),
@@ -68,6 +70,7 @@ export function SignIn({ client }: { client: Backend | null }) {
       )
       if (invalid instanceof HTMLElement)
         requestAnimationFrame(() => invalid.focus())
+      feedback('error')
       return
     }
     setFieldErrors({})
@@ -82,6 +85,7 @@ export function SignIn({ client }: { client: Backend | null }) {
     } catch (cause) {
       setError(errorMessage(cause))
       toast.error('Could not sign in. Check your details and try again.', { id: 'sign-in-error' })
+      feedback('error')
     } finally {
       setBusy(false)
     }
