@@ -69,7 +69,7 @@ Run `npm run typecheck` and the relevant files under `tests/` with `node --exper
 
 1. Create a Supabase project on the Free plan. In its SQL Editor, apply the files in `supabase/migrations` in filename order, once per migration.
 2. Disable public sign-up in Supabase Authentication. Create the initial teacher account in the dashboard. Teachers can add new student accounts from Classes. Give each student an individual account and issue credentials privately. Use separate teacher and student accounts.
-3. Add the actual classes and memberships in the SQL Editor. Use account IDs from **Authentication → Users**. Repeat the membership insert for each teacher. Only add student memberships manually for accounts you have already verified.
+3. For routine teacher onboarding, use the [Add teacher workspace](docs/add-teacher.md). Add the actual classes and memberships in the SQL Editor. Use account IDs from **Authentication → Users**. Repeat the membership insert for each teacher. Only add student memberships manually for accounts you have already verified.
 
 ```sql
 insert into public.classes (name)
