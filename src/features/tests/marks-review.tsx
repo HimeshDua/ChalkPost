@@ -1,3 +1,4 @@
+import { outcomeFeedback } from '../../lib/haptics'
 import { WorkspaceHeading } from '../../components/workspace-heading'
 import { Tabs } from '@base-ui/react/tabs'
 import { Chip, GradeChip } from '../../components/ui/chip'
@@ -19,8 +20,7 @@ import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowC
 import { useWorkspaceToast } from '../../components/workspace-notifications'
 import { GroupMarks } from './group-marks'
 import { sharedLabel } from '../../domain/classroom'
-import { useState } from 'react'
-import type { FormEvent } from 'react'
+import { useMemo, useState } from 'react'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import {
@@ -86,9 +86,10 @@ function ReviewRow({
   reportConflict: (message: string) => void
 }) {
   const toast = useWorkspaceToast()
-  const [marks, setMarks] = useState(
-    assignment.submitted_marks?.toString() ?? '',
-  )
+  const [draft, setMarks] = useState<string>()
+  const marks = draft ?? assignment.submitted_marks?.toString() ?? ''
+  const parseMarks = useMemo(() => marksValidator(test.max_marks), [test.max_marks])
+  const parsed = parseMarks(marks)
   const [busy, setBusy] = useState<'marks' | 'absence' | null>(null)
   const [error, setError] = useState('')
   const [marksError, setMarksError] = useState('')
@@ -96,9 +97,11 @@ function ReviewRow({
   const approved = assignment.approved_marks
   const absent = assignment.absent_at !== null
   const name = student?.display_name ?? 'Student'
+  const canSave = parsed.success && !rejectedEdit && busy === null
   async function record(
     kind: 'marks' | 'absence',
     action: () => Promise<void>,
+    advance = false,
   ) {
     if (busy) return
     setBusy(kind)
@@ -107,15 +110,20 @@ function ReviewRow({
     const notification = toast.loading(kind === 'absence' ? 'Updating attendance…' : 'Saving marks…')
     const heading = document.getElementById('marks-heading')
     const list = heading?.closest('section')
-    const rows = Array.from(
-      list?.querySelectorAll('.tc-review-action-cell') ?? [],
-    )
-    const index = rows.findIndex((row) => row.contains(document.activeElement))
+    const inputId = 'marks-' + assignment.student_id
+    const inputs = Array.from(list?.querySelectorAll<HTMLInputElement>('.tc-marks-form input') ?? [])
+    const index = inputs.findIndex(input => input.id === inputId)
+    const following = index < 0 ? [] : inputs.slice(index + 1).map(input => input.id)
+    const trigger = document.activeElement
+    let saved = false
     try {
       await action()
+      saved = true
+      if (kind === 'marks') outcomeFeedback('success')
       toast.success(kind === 'absence' ? 'Attendance updated.' : 'Marks saved.', { id: notification })
       await refresh()
     } catch (cause) {
+      if (kind === 'marks' && !saved) outcomeFeedback('error')
       toast.error(
         needsAssignmentRefresh(cause) ? 'This student’s marks changed. Review the latest details.' : kind === 'absence' ? 'Attendance wasn’t updated. Try again.' : 'Marks weren’t saved. Try again.',
         { id: notification },
@@ -126,39 +134,26 @@ function ReviewRow({
       } else setError(errorMessage(cause))
     } finally {
       setBusy(null)
-      if (index >= 0)
-        requestAnimationFrame(() => {
-          if (!heading?.isConnected || heading.closest('[hidden]') || document.activeElement !== document.body)
-            return
-          const cells = Array.from(
-            list?.querySelectorAll('.tc-review-action-cell') ?? [],
-          )
-          const next = cells
-            .slice(index)
-            .concat(cells.slice(0, index))
-            .map((cell) =>
-              cell.querySelector<HTMLElement>('input:enabled, button:enabled'),
-            )
-            .find(Boolean)
-          ;(next ?? heading).focus()
-        })
+      requestAnimationFrame(() => {
+        if (!heading?.isConnected || heading.closest('[hidden]') ||
+          (document.activeElement !== document.body && document.activeElement !== trigger)) return
+        const row = document.getElementById('review-row-' + assignment.student_id)
+        const current = document.getElementById(inputId)
+        if (!saved && current && !current.matches(':disabled')) {
+          current.focus()
+          return
+        }
+        const next = advance && saved && following.map(id => document.getElementById(id))
+          .find(input => input && !input.matches(':disabled') && !input.closest('[hidden]'))
+        ;(next || row?.querySelector<HTMLElement>('a, button:enabled') || heading).focus()
+      })
     }
   }
 
-  const validateMarks = marksValidator(test.max_marks, setMarksError)
-
-  function approve(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (rejectedEdit) {
-      event.currentTarget.querySelector<HTMLInputElement>('input')?.focus()
-      return
-    }
-    const parsed = validateMarks(marks)
-    if (!parsed.success) {
-      event.currentTarget.querySelector<HTMLInputElement>('input')?.focus()
-      return
-    }
-    void record('marks', () => approveMarks(client, assignment, parsed.data))
+  function approve(advance: boolean) {
+    if (busy || rejectedEdit || !parsed.success) return
+    setMarks(marks)
+    void record('marks', () => approveMarks(client, assignment, parsed.data), advance)
   }
 
   function changeAbsence() {
@@ -184,7 +179,7 @@ function ReviewRow({
     </div>
   )
   return (
-    <TableRow className="tc-review-row" data-result={approved !== null ? 'approved' : absent ? 'absent' : 'pending'}>
+    <TableRow id={'review-row-' + assignment.student_id} className="tc-review-row" data-result={approved !== null ? 'approved' : absent ? 'absent' : 'pending'}>
       <TableHead scope="row" className="tc-name">
         {student?.role === 'student' ? (
           <a
@@ -217,7 +212,7 @@ function ReviewRow({
             {busy === 'absence' ? 'Restoring…' : 'Undo absence'}
           </Button>
         ) : (
-          <form className="tc-marks-form" onSubmit={approve} noValidate aria-busy={busy !== null}>
+          <form className="tc-marks-form" onSubmit={event => { event.preventDefault(); approve(false) }} noValidate aria-busy={busy !== null}>
             <Field data-invalid={Boolean(rejectedEdit || marksError)}>
               <FieldLabel className="sr-only" htmlFor={`marks-${assignment.student_id}`}>
                 Marks for {name} out of {test.max_marks}, up to two decimal places
@@ -225,6 +220,12 @@ function ReviewRow({
               <div className="tc-score-input">
                 <MarksInput
                   id={`marks-${assignment.student_id}`}
+                  enterKeyHint="next"
+                  onKeyDown={event => {
+                    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+                    event.preventDefault()
+                    if (!event.repeat) approve(true)
+                  }}
                   onRejectedValue={message => setRejectedEdit(message + (marks ? ' Re-enter the score to save.' : ''))}
                   aria-invalid={Boolean(rejectedEdit || marksError)}
                   aria-describedby={rejectedEdit || marksError ? `marks-error-${assignment.student_id}` : undefined}
@@ -239,11 +240,11 @@ function ReviewRow({
                     setMarks(value)
                     setError('')
                     if (!value) setMarksError('')
-                    else if (marksError || Number(value) > test.max_marks) validateMarks(value)
+                    else if (marksError || Number(value) > test.max_marks) setMarksError(parseMarks(value).message)
                   }}
                   onBlur={(event) => {
                     if (!event.target.value.trim()) setRejectedEdit('')
-                    else if (!rejectedEdit) validateMarks(event.target.value)
+                    else if (!rejectedEdit) setMarksError(parseMarks(event.target.value).message)
                   }}
                   disabled={busy !== null}
                 />
@@ -252,8 +253,8 @@ function ReviewRow({
             </Field>
             <Tooltip>
               <TooltipTrigger
-                type="submit" className="tc-row-save" render={<Button size="sm" variant={marks.trim() ? 'default' : 'outline'} />}
-                disabled={busy !== null}
+                type="submit" className="tc-row-save" render={<Button size="sm" variant={parsed.success && !rejectedEdit ? 'default' : 'outline'} disabled={!canSave} />}
+                disabled={!canSave}
                 aria-label={assignment.submitted_marks === null ? `Save marks for ${name}` : `Approve marks for ${name}`}
               >
                 {busy === 'marks' ? <CircleNotchIcon className="motion-safe:animate-spin" aria-hidden /> : <CheckIcon aria-hidden />}
@@ -414,7 +415,7 @@ export function MarksReview({
                   <TableBody>
                     {entries.map((assignment) => (
                       <ReviewRow
-                        key={`${assignment.student_id}/${assignment.submitted_at}/${assignment.absent_at}`}
+                        key={`${assignment.student_id}/${assignment.absent_at}`}
                         visible={visible.has(assignment)}
                         assignment={assignment}
                         student={roster.get(assignment.student_id)}
