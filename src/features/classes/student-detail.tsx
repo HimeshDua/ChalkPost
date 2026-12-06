@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import type { ClassroomData } from '../../domain/classroom'
+import { useState, type ReactNode } from 'react'
 import { Button } from '../../components/ui/button'
 import type { Backend } from '../../data/backend'
 import { StudentEditor, type EditorMode } from './student-editor'
@@ -16,7 +17,7 @@ import { Chip, GradeChip } from '../../components/ui/chip'
 import './student-charts.css'
 import './student-progress.css'
 import { StudentHistory } from './student-history'
-import { aggregateGrades, scoresBySubject, type studentRecord } from './student-record'
+import { aggregateGrades, scoresBySubject, studentRecord } from './student-record'
 
 type RecordData = NonNullable<ReturnType<typeof studentRecord>>
 
@@ -26,10 +27,7 @@ export function StudentDetail({ record, teacher, client, refresh }: {
   client: Backend
   refresh: () => Promise<boolean>
 }) {
-  const { overall, scores, history, classes } = record
-
-  const subjects = scoresBySubject(scores)
-  const classId = classes[0].id
+  const classId = record.classes[0].id
   const contact = useStudentContact(client, teacher ? classId : undefined, record.id)
   const login = contact.result?.login
   const [mode, setMode] = useState<EditorMode>()
@@ -52,14 +50,7 @@ export function StudentDetail({ record, teacher, client, refresh }: {
     </div>
   ) : null
 
-  return (
-    <div className="student-record grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4" data-view={teacher ? 'teacher' : 'student'}>
-      {teacher ? <PageHeader action={actions} title={
-        <span className="flex min-w-0 items-center gap-3 wrap-anywhere [&>svg]:shrink-0">
-          <Mascot variant={record.avatar} size={44} />
-          {record.name}
-        </span>
-      } /> : <h1 className="sr-only">My progress</h1>}
+  return <StudentRecordView record={record} teacher={teacher} actions={actions} controls={<>
       {teacher && contact.result?.failed && (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
           Couldn’t load student account controls.
@@ -71,6 +62,29 @@ export function StudentDetail({ record, teacher, client, refresh }: {
           studentName={record.name} loginEmail={login?.username} mode={mode} busy={busy} setBusy={setBusy}
           refresh={refresh} onClose={() => setMode(undefined)} />
       )}
+  </>} />
+}
+
+export function OfflineStudentRecord({ data, id, teacher }: { data: ClassroomData; id: string; teacher: boolean }) {
+  const record = studentRecord(data, id, teacher)
+  return record ? <StudentRecordView record={record} teacher={teacher} />
+    : <Empty title="No saved progress" description="Reconnect to load this student’s results." />
+}
+
+function StudentRecordView({ record, teacher, actions, controls }: {
+  record: RecordData; teacher: boolean; actions?: ReactNode; controls?: ReactNode
+}) {
+  const { overall, scores, history, classes } = record
+  const subjects = scoresBySubject(scores)
+  return (
+    <div className="student-record grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4" data-view={teacher ? 'teacher' : 'student'}>
+      {teacher ? <PageHeader action={actions} title={
+        <span className="flex min-w-0 items-center gap-3 wrap-anywhere [&>svg]:shrink-0">
+          <Mascot variant={record.avatar} size={44} />
+          {record.name}
+        </span>
+      } /> : <h1 className="sr-only">My progress</h1>}
+      {controls}
       <section className="class-stats" aria-label="Overall performance">
         {!teacher && (
           <div className="@min-[37rem]:hidden">

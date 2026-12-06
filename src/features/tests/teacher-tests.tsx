@@ -37,7 +37,7 @@ import {
 } from '../../components/classroom'
 import './teacher.css'
 
-export function TeacherTests({ data }: { data: ClassroomData }) {
+export function TeacherTests({ data, offline = false, allowLocalDraft = true }: { data: ClassroomData; offline?: boolean; allowLocalDraft?: boolean }) {
   const mobile = useIsMobile()
   const reviewFilter = useRef<HTMLButtonElement>(null)
   const searchInput = useRef<HTMLInputElement>(null)
@@ -69,10 +69,10 @@ export function TeacherTests({ data }: { data: ClassroomData }) {
     { id: 'drafts', label: 'Drafts', count: matching.length - assignedCount },
   ] satisfies { id: TeacherView; label: string; count: number }[]
 
-  const createTest = (
+  const createTest = (!offline || allowLocalDraft) && (
     <ActionLink href="#/tests/new" size="default">
       <Plus data-icon="inline-start" />
-      Create test
+      {offline ? 'Write a local draft' : 'Create test'}
     </ActionLink>
   )
 
@@ -83,8 +83,8 @@ export function TeacherTests({ data }: { data: ClassroomData }) {
         <Card className="tc-panel tc-library tc-library-empty">
           <Empty
             pose="peek"
-            title="Create your first test"
-            description="Add questions, choose a class, and collect student marks for review."
+            title={offline ? 'No saved tests' : 'Create your first test'}
+            description={offline ? 'Reconnect to load your latest tests.' : 'Add questions, choose a class, and collect student marks for review.'}
             action={createTest}
           />
         </Card>
@@ -202,7 +202,7 @@ export function TeacherTests({ data }: { data: ClassroomData }) {
                         <span>{group.name}</span>
                       </span>
                     ) : 'Class unavailable'
-                    const action = test.published_at ? 'Review marks' : 'Edit draft'
+                    const action = offline ? 'View summary' : test.published_at ? 'Review marks' : 'Edit draft'
                     const Icon = test.published_at ? ClipboardTextIcon : PencilSimpleIcon
                     return (
                       <TableRow key={test.id} role="row">
@@ -243,12 +243,12 @@ export function TeacherTests({ data }: { data: ClassroomData }) {
                         </TableCell>
                         <TableCell className="tc-table-end">
                           <div className="inline-flex flex-wrap justify-end gap-2">
-                          <Tooltip>
+                          {!offline && <Tooltip>
                             <TooltipTrigger render={<a href={'#' + duplicateTestPath(test.id)} aria-label={'Duplicate ' + test.title} />} className="tc-row-action">
                               <CopyIcon size={18} aria-hidden="true" />
                             </TooltipTrigger>
                             <TooltipContent>Duplicate test</TooltipContent>
-                          </Tooltip>
+                          </Tooltip>}
                           <Tooltip>
                             <TooltipTrigger
                               render={<a href={href} aria-label={action + ' for ' + test.title} />}

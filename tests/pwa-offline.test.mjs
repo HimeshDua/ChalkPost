@@ -170,7 +170,7 @@ test('network fallback never writes responses into public caches', async () => {
   assert.deepEqual(sw.writes, [])
 })
 
-test('activation removes old owned caches without claiming or reloading existing pages', async () => {
+test('activation claims the first open page after the shell is cached and removes old owned caches', async () => {
   const stores = cached()
   stores.set('chalkpost-public-shell-previous', new Map())
   stores.set('chalkpost-public-offline-v2', new Map())
@@ -180,6 +180,6 @@ test('activation removes old owned caches without claiming or reloading existing
   assert.deepEqual(sw.deleted, ['chalkpost-public-shell-previous', 'chalkpost-public-offline-v2'])
   assert.ok(stores.has(cacheName))
   assert.ok(stores.has('another-app'))
-  assert.equal(sw.claimed(), false)
+  assert.equal(sw.claimed(), true)
   assert.equal(sw.skipped(), false)
 })

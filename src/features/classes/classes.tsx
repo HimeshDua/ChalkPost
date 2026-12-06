@@ -86,7 +86,7 @@ function RosterFilters({ value, onChange }: { value: RosterFilter; onChange: (fi
   )
 }
 
-export function Classes({ data }: { data: ClassroomData }) {
+export function Classes({ data, offline = false }: { data: ClassroomData; offline?: boolean }) {
   const avatars = new Map(data.profiles.map(profile => [profile.user_id, profile.avatar_key]))
   const members = new Map<string, ClassroomData['memberships']>()
   const students = new Set<string>()
@@ -100,7 +100,7 @@ export function Classes({ data }: { data: ClassroomData }) {
     <div className="people-page class-directory">
       <header className="directory-banner">
         <div>
-          <h1>Classes</h1>
+          <h1 className={offline ? 'sr-only' : undefined}>Classes</h1>
           <p>{data.classes.length} {data.classes.length === 1 ? 'batch' : 'batches'} &middot; {students.size} {students.size === 1 ? 'student' : 'students'}</p>
         </div>
         <svg className="directory-books" viewBox="0 0 310 130" aria-hidden="true" focusable="false">
