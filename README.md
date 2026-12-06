@@ -24,7 +24,7 @@ The editor keeps recovery copies on the current device for up to seven days. Sav
 
 Open the deployed HTTPS site. On Android, use the browser menu to install ChalkPost. On iPhone, use Safari’s Share menu and **Add to Home Screen**. The installed app uses the same classroom and permissions.
 
-Keep the editor open if the connection drops. Reopening offline shows a reconnect page. **Try again** returns to the original route once the connection is back. Saving, assigning and submitting marks require a connection. The app does not queue marks for later submission.
+Keep the editor open if the connection drops. For offline reading, open Profile while online, turn on **Offline reading**, and wait for **Ready for offline reading** before disconnecting. Reopen the production site or installed app on the same device and browser profile. The local Vite development server does not support offline reloads. **Try again** returns to the original route once the connection is back. Saving, assigning and submitting marks require a connection. The app does not queue marks for later submission.
 
 ## Run locally
 

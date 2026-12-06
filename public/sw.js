@@ -56,6 +56,7 @@ self.addEventListener('activate', event => {
     await Promise.all(names.filter(name =>
       (name.startsWith(CACHE_PREFIX) || name.startsWith('chalkpost-public-offline-')) && name !== OFFLINE_CACHE)
       .map(name => caches.delete(name)))
+    await self.clients.claim()
   })())
 })
 

@@ -13,7 +13,8 @@ const js = (await transformWithOxc(source, 'answer-key.tsx', { jsx: { runtime: '
   .replace(/export\s*\{\s*AnswerKey\s*\};?/, '')
 
 function mount(db, ai) {
-  const hooks = [], effects = []
+  const hooks = [], effects = [], feedback = []
+  const origin = {}
   let cursor = 0, tree
   const jsx = (type, props) => ({ type, props })
   const imports = new Proxy({
@@ -30,6 +31,12 @@ function mount(db, ai) {
       useEffect(fn) { const i = cursor++; if (!hooks[i]) { hooks[i] = true; effects.push(fn) } },
     },
     './api': { readGenerationStatus: async () => ({ providers: ['gemini'] }), names: { gemini: 'Gemini' }, invoke: (_, __, body) => ai(body) },
+    '../../lib/haptics': {
+      feedbackForAction(element) {
+        assert.equal(element, origin)
+        return outcome => feedback.push(outcome)
+      },
+    },
     './answer-key-store': {
       readAnswerKey: async () => db.key,
       writeAnswerKey: async (_, __, ___, answers, provider, signal, expected) => {
@@ -52,6 +59,8 @@ function mount(db, ai) {
   render()
   effects.forEach(fn => fn())
   return {
+    feedback,
+    click() { return this.button().onClick({ currentTarget: origin }) },
     async ready() { await new Promise(resolve => setImmediate(resolve)); render() },
     button() { render(); return nodes(tree).find(n => n.type === 'Button' && n.props.onClick)?.props },
   }
@@ -62,11 +71,13 @@ test('generation checkpoints batches and reload restores the completed key', asy
   const db = {}
   const ui = mount(db, generate)
   await ui.ready()
-  await ui.button().onClick()
+  await ui.click()
   assert.equal(db.key.answers.length, 6)
+  assert.deepEqual(ui.feedback, ['success'])
   const restored = mount(db, () => assert.fail('mount must not call AI'))
   await restored.ready()
   assert.ok(restored.button().children.includes('Recheck with AI'))
+  assert.deepEqual(restored.feedback, [])
 })
 
 test('failed recheck keeps the entire original key; failed save retries without AI', async () => {
@@ -80,15 +91,30 @@ test('failed recheck keeps the entire original key; failed save retries without 
     return generate(body)
   })
   await ui.ready()
-  await ui.button().onClick()
+  await ui.click()
   assert.deepEqual(db.key.answers, old)
   failLast = false
   db.failWrite = true
-  await ui.button().onClick()
+  await ui.click()
   assert.deepEqual(db.key.answers, old)
   assert.ok(ui.button().children.includes('Retry saving'))
   db.failWrite = false
-  await ui.button().onClick()
+  await ui.click()
   assert.equal(calls, 4)
   assert.equal(db.key.answers[5], 'Answer Q5')
+  assert.deepEqual(ui.feedback, ['error', 'error', 'success'])
+})
+
+test('stopping generation stays quiet when an in-flight provider request completes', async () => {
+  const db = {}
+  const { promise, resolve } = Promise.withResolvers()
+  const ui = mount(db, () => promise)
+  await ui.ready()
+  const running = ui.click()
+  assert.ok(ui.button().children.includes('Stop'))
+  ui.click()
+  resolve({ answers: Array(5).fill('Late answer') })
+  await running
+  assert.equal(db.key, undefined)
+  assert.deepEqual(ui.feedback, [])
 })

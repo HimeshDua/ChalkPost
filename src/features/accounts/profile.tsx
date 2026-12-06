@@ -18,6 +18,7 @@ import {
 import { AvatarPicker } from '../../components/avatar-picker'
 import { Separator } from '../../components/ui/separator'
 import { collectFieldErrors, type FieldErrors } from '../../lib/field-errors'
+import { feedbackForAction } from '../../lib/haptics'
 import { accountLimits, profileUpdateSchema } from './validation'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
@@ -26,6 +27,7 @@ import type { Backend } from '../../data/backend'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import type { ClassroomData, Profile } from '../../domain/classroom'
+import { HapticSettings } from '../../components/haptic-settings'
 import { OfflineSettings } from '../../offline/offline-settings'
 import { LogOut } from '../../components/icons'
 import { Mascot, mascotKey, mascotOptions } from '../../components/mascots'
@@ -66,6 +68,7 @@ function ProfileEditor({
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy || !hasEdits) return
+    const feedback = feedbackForAction(event.currentTarget)
     const parsed = profileUpdateSchema.safeParse({
       displayName: editedName,
       avatarKey: editedAvatar,
@@ -76,6 +79,7 @@ function ProfileEditor({
       const invalid = event.currentTarget.elements.namedItem('displayName')
       if (invalid instanceof HTMLElement)
         requestAnimationFrame(() => invalid.focus())
+      feedback('error')
       return
     }
     setFieldErrors({})
@@ -88,6 +92,7 @@ function ProfileEditor({
       )
       setChoosingPicture(false)
       toast.success('Profile saved.', { id: 'profile-save-error' })
+      feedback('success')
       const refreshed = await refresh()
       if (refreshed) {
         setEditedName(null)
@@ -100,6 +105,7 @@ function ProfileEditor({
     } catch (cause) {
       setMessage({ title: errorMessage(cause), error: true })
       toast.error('Could not save your profile. Try again.', { id: 'profile-save-error' })
+      feedback('error')
     } finally {
       setBusy(false)
     }
@@ -215,8 +221,9 @@ export function ProfilePage({
   const toast = useWorkspaceToast()
   const [signingOut, setSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState('')
-  async function leave() {
+  async function leave(origin: HTMLElement) {
     if (signingOut) return
+    const feedback = feedbackForAction(origin)
     setSigningOut(true)
     setSignOutError('')
     try {
@@ -225,6 +232,7 @@ export function ProfilePage({
     } catch (cause) {
       setSignOutError(errorMessage(cause))
       toast.error('Could not sign out. Try again.', { id: 'sign-out-error' })
+      feedback('error')
     } finally {
       setSigningOut(false)
     }
@@ -264,7 +272,7 @@ export function ProfilePage({
                   variant="outline"
                   className="justify-self-start"
                   disabled={signingOut}
-                  onClick={() => void leave()}
+                  onClick={event => void leave(event.currentTarget)}
                 >
                   <LogOut data-icon="inline-start" />
                   {signingOut ? 'Signing out\u2026' : 'Sign out'}
@@ -272,6 +280,7 @@ export function ProfilePage({
               </div>
             </CardContent>
           </Card>
+          <HapticSettings />
           {userId && <OfflineSettings key={userId} userId={userId} data={offlineData} />}
         </div>
       </div>

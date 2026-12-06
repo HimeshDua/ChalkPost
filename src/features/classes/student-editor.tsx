@@ -14,6 +14,7 @@ import {
 import { Field, FieldDescription, FieldLabel, FieldError } from '../../components/ui/field'
 import { PasswordFields } from '../accounts/password-fields'
 import { collectFieldErrors, type FieldErrors } from '../../lib/field-errors'
+import { feedbackForAction } from '../../lib/haptics'
 import { accountLimits, passwordResetSchema, studentNameSchema } from '../accounts/validation'
 
 export type EditorMode = 'name' | 'password'
@@ -48,6 +49,7 @@ export function StudentEditor({
     event.preventDefault()
     if (busy) return
     const element = event.currentTarget
+    const feedback = feedbackForAction(element)
     const form = new FormData(element)
     const parsed =
       mode === 'name'
@@ -62,14 +64,19 @@ export function StudentEditor({
       setFieldErrors(errors)
       const invalid = element.elements.namedItem(Object.keys(errors)[0] ?? 'name')
       if (invalid instanceof HTMLElement) requestAnimationFrame(() => invalid.focus())
+      feedback('error')
       return
     }
     setFieldErrors({})
+    if ('name' in parsed.data && parsed.data.name === studentName.trim()) {
+      onClose(mode)
+      return
+    }
     setBusy(true)
     try {
       if ('name' in parsed.data) {
         await renameClassStudent(client, classId, studentId, parsed.data.name)
-        const refreshed = await refresh()
+        const refreshed = await refresh().catch(() => false)
         toast.success(
           refreshed ? 'Student name saved.' : 'Name saved. Refresh to see the updated name.',
         )
@@ -77,9 +84,11 @@ export function StudentEditor({
         await resetClassStudentPassword(client, classId, studentId, parsed.data.password)
         toast.success('Password reset. Share the new password privately.')
       }
+      feedback('success')
       onClose(mode)
     } catch (cause) {
       setMessage(errorMessage(cause))
+      feedback('error')
     } finally {
       setBusy(false)
     }

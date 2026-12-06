@@ -6,6 +6,7 @@ import { KeyIcon } from '@phosphor-icons/react/dist/csr/Key'
 import { AccountDialog } from './account-dialog'
 import type { Backend } from '../../data/backend'
 import { collectFieldErrors, type FieldErrors } from '../../lib/field-errors'
+import { feedbackForAction } from '../../lib/haptics'
 import { PasswordFields, PasswordInput } from './password-fields'
 import { changePasswordSchema } from './validation'
 
@@ -25,6 +26,7 @@ export function ChangePassword({ client }: { client: Backend }) {
     event.preventDefault()
     if (busy) return
     const form = event.currentTarget
+    const feedback = feedbackForAction(form)
     const values = new FormData(form)
     const current = String(values.get('current') ?? '')
     const parsed = changePasswordSchema.safeParse(Object.fromEntries(values))
@@ -38,6 +40,7 @@ export function ChangePassword({ client }: { client: Backend }) {
           '[name="' + Object.keys(issues)[0] + '"]',
         )
         ?.focus()
+      feedback('error')
       return
     }
     setBusy(true)
@@ -54,12 +57,15 @@ export function ChangePassword({ client }: { client: Backend }) {
               ? 'Too many attempts. Wait a few minutes and try again.'
               : 'Could not change your password. Check your current password and sign in again if needed.',
         )
+        feedback('error')
         return
       }
-      setOpen(false)
       toast.success('Password updated.')
+      feedback('success')
+      setOpen(false)
     } catch {
       setMessage('Check your connection and try again.')
+      feedback('error')
     } finally {
       setBusy(false)
     }

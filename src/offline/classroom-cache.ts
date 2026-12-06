@@ -28,6 +28,7 @@ const classroomSchema = z.object({
 
 const snapshotSchema = z.object({
   version: z.literal(1), userId: id, savedAt: z.number().finite(), data: classroomSchema,
+  projectUrl: z.string().optional(), origin: z.string().optional(),
 })
 const scopeSchema = z.object({
   version: z.literal(1), userId: id,
@@ -138,7 +139,11 @@ export function offlineClassroomEnabled(userId: string): boolean {
   catch { return false }
 }
 
-export function readOfflineClassroom(userId: string): ClassroomData | null {
+export function readOfflineClassroom(userId: string, binding?: { projectUrl: string; origin: string }): ClassroomData | null {
+  return readOfflineClassroomSnapshot(userId, binding)?.data ?? null
+}
+
+export function readOfflineClassroomSnapshot(userId: string, binding?: { projectUrl: string; origin: string }) {
   if (!offlineClassroomEnabled(userId)) return null
   try {
     const raw = localStorage.getItem(key(userId, 'snapshot'))
@@ -147,9 +152,10 @@ export function readOfflineClassroom(userId: string): ClassroomData | null {
     const parsed = snapshotSchema.safeParse(JSON.parse(raw))
     if (!parsed.success || parsed.data.userId !== userId || parsed.data.savedAt > Date.now()
       || Date.now() - parsed.data.savedAt >= offlineClassroomTTL) throw new Error('Snapshot expired or invalid')
+    if (binding && (parsed.data.projectUrl !== binding.projectUrl || parsed.data.origin !== binding.origin)) return null
     const data = sanitize(userId, parsed.data.data)
     if (!data) throw new Error('Invalid classroom scope')
-    return data
+    return { data, expiresAt: parsed.data.savedAt + offlineClassroomTTL }
   } catch {
     try { localStorage.removeItem(key(userId, 'snapshot')) } catch { /* Storage may be blocked. */ }
     return null
@@ -165,7 +171,9 @@ export function updateOfflineClassroom(userId: string, data: ClassroomData): boo
       localStorage.removeItem(key(userId, 'snapshot'))
       return false
     }
-    const raw = JSON.stringify({ version: 1, userId, savedAt: Date.now(), data: sanitized })
+    const projectUrl = import.meta.env?.VITE_SUPABASE_URL?.replace(/\/$/, '')
+    const origin = typeof window !== 'undefined' ? window.location?.origin : undefined
+    const raw = JSON.stringify({ version: 1, userId, savedAt: Date.now(), data: sanitized, projectUrl, origin })
     if (raw.length > maxCharacters) return false
     localStorage.setItem(key(userId, 'snapshot'), raw)
     return true

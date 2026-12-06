@@ -26,6 +26,7 @@ import {
 import { PasswordFields } from '../accounts/password-fields'
 import { accountLimits } from '../accounts/validation'
 import { collectFieldErrors, type FieldErrors } from '../../lib/field-errors'
+import { feedbackForAction } from '../../lib/haptics'
 import {
   enrollmentDetailsSchema,
   enrollmentSchema,
@@ -64,6 +65,7 @@ export function AddStudent({
     event.preventDefault()
     if (busy) return
     const form = event.currentTarget
+    const feedback = feedbackForAction(form)
     const result = enrollmentSchema.safeParse({
       ...Object.fromEntries(new FormData(form)),
       classId,
@@ -74,19 +76,22 @@ export function AddStudent({
       setErrors(next)
       const field = form.elements.namedItem(Object.keys(next)[0])
       if (field instanceof HTMLElement) requestAnimationFrame(() => field.focus())
+      feedback('error')
       return
     }
     setErrors({})
     setBusy(true)
     try {
       await enrollStudent(client, result.data)
-      setOpen(false)
       toast.success('Student added.')
+      feedback('success')
+      setOpen(false)
       onAdded(
         `${result.data.name} was added to ${className}. Share their login email and password privately.`,
       )
     } catch (cause) {
       setFailure(errorMessage(cause))
+      feedback('error')
     } finally {
       setBusy(false)
     }

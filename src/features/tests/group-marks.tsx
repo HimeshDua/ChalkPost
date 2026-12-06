@@ -20,6 +20,7 @@ import { Card, CardContent } from '../../components/ui/card'
 import { Field, FieldLabel, FieldError } from '../../components/ui/field'
 import { Input } from '../../components/ui/input'
 import { collectFieldErrors, type FieldErrors } from '../../lib/field-errors'
+import { feedbackForAction, outcomeFeedback } from '../../lib/haptics'
 import { groupSchema, visibleGroupErrors } from './group-validation'
 
 type Props = {
@@ -125,11 +126,12 @@ export function GroupMarks({ actionSlot, client, test, assignments, avatars, ros
   function clearRejected(...fields: string[]) {
     setRejected(current => Object.fromEntries(Object.entries(current).filter(([field]) => !fields.includes(field))))
   }
-  async function save(event: FormEvent) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy || staleSelection) return
     setAttempted(true)
     if (!parsed.success || incomplete || Object.values(rejectionErrors).some(Boolean)) {
+      outcomeFeedback('error')
       requestAnimationFrame(() => {
         const first = document.querySelector<HTMLElement>('#shared-marks :is(input, button, #shared-members)[aria-invalid="true"]') ?? document.querySelector<HTMLElement>('#shared-marks [aria-invalid="true"]')
         const control = first instanceof HTMLFieldSetElement
@@ -155,6 +157,7 @@ export function GroupMarks({ actionSlot, client, test, assignments, avatars, ros
     }
     if (retry.current?.body !== snapshot)
       retry.current = { body: snapshot, id: crypto.randomUUID() }
+    const feedback = feedbackForAction(event.currentTarget)
     setBusy(true)
     const notification = toast.loading('Approving shared marks…')
     try {
@@ -164,6 +167,7 @@ export function GroupMarks({ actionSlot, client, test, assignments, avatars, ros
       })
       if (error) throw error
       toast.success(`${kind === 'team' ? 'Team' : 'Group'} results approved for ${selected.length} students`, { id: notification })
+      feedback('success')
       setOpen(false)
       setLabel('')
       setMarks('')
@@ -176,13 +180,14 @@ export function GroupMarks({ actionSlot, client, test, assignments, avatars, ros
       setReview('')
       setErrors({})
       retry.current = null
-      await refresh()
+      await refresh().catch(() => false)
     } catch (error) {
       toast.error('Shared marks weren’t approved. Check the details and try again.', { id: notification })
       setErrors({ save: errorMessage(error) })
+      feedback('error')
       requestAnimationFrame(() => document.getElementById('shared-save-error')?.focus())
       setReview('')
-      if (needsAssignmentRefresh(error)) await refresh()
+      if (needsAssignmentRefresh(error)) await refresh().catch(() => false)
     } finally {
       setBusy(false)
     }

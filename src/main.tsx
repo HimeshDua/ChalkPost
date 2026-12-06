@@ -1,3 +1,4 @@
+import { registerOfflineShell } from './offline/shell-status'
 import { dismissAndroidOverlay } from './app/android-back'
 import { WorkspaceToaster } from './components/ui/sonner'
 import './styles/base.css'
@@ -22,13 +23,5 @@ createRoot(element).render(
   </StrictMode>,
 )
 
-// Keep development requests untouched. The worker precaches the public app shell and its versioned assets.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  const registerOfflineFallback = () => {
-    void navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {
-      // A failed offline setup must not block the online classroom.
-    })
-  }
-  if (document.readyState === 'complete') registerOfflineFallback()
-  else window.addEventListener('load', registerOfflineFallback, { once: true })
-}
+if (document.readyState === 'complete') void registerOfflineShell()
+else window.addEventListener('load', () => void registerOfflineShell(), { once: true })

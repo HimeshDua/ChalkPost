@@ -20,6 +20,8 @@ import { clearOfflineClassroom, readOfflineClassroom, updateOfflineClassroom } f
 import { OfflineSettings } from '../offline/offline-settings'
 import { OfflineLibrary } from '../offline/library-reader'
 import { OfflineWorkspace } from '../offline/offline-workspace'
+import { PersistedWorkspace } from '../offline/persisted-workspace'
+import { readPersistedClassroom } from '../offline/persisted-reader'
 import { useOnline } from '../offline/use-online'
 import type { Session } from '@supabase/supabase-js'
 import { backend } from '../data/backend'
@@ -65,22 +67,60 @@ export function App() {
   const online = useOnline()
   const lastUser = useRef<string | undefined>(undefined)
   const [session, setSession] = useState<Session | null | undefined>(backend ? undefined : null)
+  const [offlineRevision, setOfflineRevision] = useState(0)
+  const signedOut = useRef(false)
+  const persisted = useMemo(() => !online && !session && backend && !signedOut.current
+    ? readPersistedClassroom(import.meta.env.VITE_SUPABASE_URL, window.location.origin) : null,
+  [online, session, offlineRevision])
+  const persistedUser = useRef<string | undefined>(undefined)
+  if (persisted) persistedUser.current = persisted.userId
+
+  useEffect(() => {
+    function invalidate() { setOfflineRevision(value => value + 1) }
+    window.addEventListener('storage', invalidate)
+    window.addEventListener('chalkpost:offline-cleared', invalidate)
+    window.addEventListener('focus', invalidate)
+    const timer = persisted ? window.setTimeout(invalidate, Math.max(1, persisted.expiresAt - Date.now())) : undefined
+    return () => {
+      window.removeEventListener('storage', invalidate)
+      window.removeEventListener('chalkpost:offline-cleared', invalidate)
+      window.removeEventListener('focus', invalidate)
+      window.clearTimeout(timer)
+    }
+  }, [persisted])
 
   useEffect(() => {
     if (!backend) return
-    const { data } = backend.auth.onAuthStateChange((_event, updated) => {
+    const { data } = backend.auth.onAuthStateChange((event, updated) => {
+      if (event === 'SIGNED_OUT') {
+        signedOut.current = true
+        if (persistedUser.current) {
+          clearOfflineClassroom(persistedUser.current)
+          clearDeviceEditorRecovery(persistedUser.current)
+        }
+      } else if (updated) {
+        signedOut.current = false
+        if (persistedUser.current && updated.user.id !== persistedUser.current) {
+          clearOfflineClassroom(persistedUser.current)
+          clearDeviceEditorRecovery(persistedUser.current)
+        }
+        persistedUser.current = undefined
+      }
       if (lastUser.current && updated?.user.id !== lastUser.current) {
         clearOfflineClassroom(lastUser.current)
         clearDeviceEditorRecovery(lastUser.current)
       }
       lastUser.current = updated?.user.id
       setSession(updated)
+      setOfflineRevision(value => value + 1)
     })
     return () => data.subscription.unsubscribe()
   }, [])
 
-  if (!online && !session) return <main className="px-5"><PageState title="You’re offline" pose="wait" alert={false}
-    description="Reconnect to sign in. Saved classroom data is only available with a session for the same account." /></main>
+  if (!online && !session) return persisted
+    ? <PersistedWorkspace key={persisted.userId} userId={persisted.userId} data={persisted.data} />
+    : <main className="px-5"><PageState title="Reconnect to verify your account" pose="wait" alert={false}
+      description="Your sign-in may need refreshing before saved classroom data can open. Reconnect and sign in to the same account." /></main>
   if (session === undefined) return <Loading />
   if (!session || !backend) return <SignIn client={backend} />
   if (isSuperAdmin(session.user)) return (

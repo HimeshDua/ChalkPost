@@ -1,3 +1,4 @@
+import { getShellStatus, subscribeShellStatus } from './shell-status'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import { Separator } from '../components/ui/separator'
 import { useCallback, useId, useState, useSyncExternalStore } from 'react'
@@ -19,6 +20,7 @@ function AccountOfflineSettings({ userId, data }: { userId: string; data?: Class
   const [showDetails, setShowDetails] = useState(false)
   const subscribe = useCallback((notify: () => void) => subscribeOfflineClassroom(userId, notify), [userId])
   const enabled = useSyncExternalStore(subscribe, () => offlineClassroomEnabled(userId), () => false)
+  const shell = useSyncExternalStore(subscribeShellStatus, getShellStatus)
   const hasClass = data?.memberships.some(member => member.user_id === userId) ?? false
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
   function change() {
@@ -27,7 +29,7 @@ function AccountOfflineSettings({ userId, data }: { userId: string; data?: Class
       setMessage({ text: 'Could not change offline storage. Check your browser storage settings and try again.', error: true })
       return
     }
-    setMessage({ text: enabled ? 'Saved classroom data removed from this browser.' : 'Offline reading enabled for this account in this browser.', error: false })
+    setMessage(enabled ? { text: 'Saved classroom data removed from this browser.', error: false } : null)
   }
   return <Card role="region" aria-labelledby={headingId} className="gap-0 rounded-xl bg-muted p-1">
     <CardHeader className="px-3 py-3">
@@ -36,7 +38,7 @@ function AccountOfflineSettings({ userId, data }: { userId: string; data?: Class
     <CardContent className="flex min-w-0 flex-col gap-3 rounded-[var(--radius)] border bg-background p-4">
       <div className="flex items-center justify-between gap-3">
         <p id={headingId + '-hint'} className="text-sm leading-relaxed text-muted-foreground">
-          {enabled ? 'Turning this off removes offline copies from this browser.' : 'Keep class names and results in this browser for 7 days. Use a trusted device.'}
+          {enabled ? 'Class names and results are saved for 7 days on this device.' : 'While online, turn this on to save class names and results for 7 days. Use a trusted device.'}
         </p>
         <button type="button" role="switch" aria-checked={enabled} aria-labelledby={headingId}
           aria-describedby={headingId + '-hint'} disabled={!enabled && !hasClass} onClick={change}
@@ -46,6 +48,12 @@ function AccountOfflineSettings({ userId, data }: { userId: string; data?: Class
           </span>
         </button>
       </div>
+      {enabled && <p role="status" className="text-sm text-muted-foreground">
+        {shell === 'ready' ? 'Ready for offline reading.'
+          : shell === 'preparing' ? 'Keep this page open and stay online while ChalkPost prepares for offline use.'
+          : shell === 'development' ? 'This development server needs a connection to reopen. Use the installed app or production site to reopen offline.'
+          : 'Your data is saved, but this browser could not prepare the app. Reload while online to retry.'}
+      </p>}
       <Separator />
       {showDetails ? (
         <p className="offline-storage-details text-sm leading-relaxed text-muted-foreground" tabIndex={-1}
