@@ -20,7 +20,7 @@ import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowC
 import { useWorkspaceToast } from '../../components/workspace-notifications'
 import { GroupMarks } from './group-marks'
 import { sharedLabel } from '../../domain/classroom'
-import { useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import {
@@ -165,9 +165,11 @@ function ReviewRow({
           current.focus()
           return
         }
-        const next = advance && saved && following.map(id => document.getElementById(id))
+        const movedToResults = saved && kind === 'marks' && row?.dataset?.result === 'approved'
+        const next = saved && (advance || movedToResults) && following.map(id => document.getElementById(id))
           .find(input => input && !input.matches(':disabled') && !input.closest('[hidden]'))
-        ;(next || row?.querySelector<HTMLElement>('a, button:enabled') || heading).focus()
+        ;(next || row?.querySelector<HTMLElement>('a, button:enabled') || heading)
+          .focus({ preventScroll: Boolean(movedToResults && !next) })
       })
     }
   }
@@ -361,10 +363,43 @@ export function MarksReview({
   const complete = all.some(item => item.approved_marks !== null) &&
     all.every(item => item.approved_marks !== null || item.absent_at !== null)
   const entries = all.sort((first, second) =>
+    Number(first.approved_marks !== null) - Number(second.approved_marks !== null) ||
     (roster.get(first.student_id)?.display_name ?? '').localeCompare(
       roster.get(second.student_id)?.display_name ?? '',
     ),
   )
+  const marksBody = useRef<HTMLTableSectionElement>(null)
+  const previousLayout = useRef<{ testId: string; rows: Map<string, number> } | null>(null)
+
+  useLayoutEffect(() => {
+    const body = marksBody.current
+    const previous = previousLayout.current
+    if (!body || body.closest('[hidden]')) {
+      previousLayout.current = null
+      return
+    }
+
+    const rows = Array.from(body.rows)
+    const positions = new Map(rows.map(row => [row.id, row.offsetTop]))
+    previousLayout.current = { testId: test.id, rows: positions }
+    const previousOrder = previous ? Array.from(previous.rows.keys()) : []
+    // Only animate a reorder of the same rows. Searching or filtering is immediate.
+    if (!previous || previous.testId !== test.id || previous.rows.size !== rows.length ||
+      rows.some(row => !previous.rows.has(row.id)) ||
+      rows.every((row, index) => row.id === previousOrder[index]) ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+    for (const row of rows) {
+      const distance = previous.rows.get(row.id)! - positions.get(row.id)!
+      if (distance === 0) continue
+      row.getAnimations().find(animation => animation.id === 'marks-row-reorder')?.cancel()
+      row.animate([{ transform: `translateY(${distance}px)` }, { transform: 'none' }], {
+        id: 'marks-row-reorder',
+        duration: 260,
+        easing: 'cubic-bezier(0.2, 0, 0, 1)',
+      })
+    }
+  })
   return (
     <div className="tc-page tc-review-page mx-auto">
       <header className="page-heading">
@@ -441,7 +476,7 @@ export function MarksReview({
                       <TableHead>Marks and actions</TableHead>
                     </TableRow>
                   </TableHeader>
-                  <TableBody>
+                  <TableBody ref={marksBody}>
                     {entries.map((assignment) => (
                       <ReviewRow
                         key={`${assignment.student_id}/${assignment.absent_at}`}
