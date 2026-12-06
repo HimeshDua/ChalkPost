@@ -19,7 +19,13 @@ const recoverySchema = passwordResetSchema.safeExtend({
 
 type RecoveryStep = { kind: 'email' } | { kind: 'code'; email: string } | { kind: 'complete' }
 
-export function TeacherPasswordRecovery({ client, onBack }: { client: Backend; onBack: () => void }) {
+export function TeacherPasswordRecovery({ client, onBack, accountEmail }: {
+  client: Backend
+  onBack: () => void
+  accountEmail?: string
+}) {
+  const fromProfile = accountEmail !== undefined
+  const Heading = fromProfile ? 'h3' : 'h1'
   const [step, setStep] = useState<RecoveryStep>({ kind: 'email' })
   const [busy, setBusy] = useState(false)
   const [errors, setErrors] = useState<FieldErrors>({})
@@ -28,10 +34,11 @@ export function TeacherPasswordRecovery({ client, onBack }: { client: Backend; o
   const pending = useRef(false)
 
   useEffect(() => {
-    document.title = 'Reset teacher password · ChalkPost'
     heading.current?.focus()
+    if (fromProfile) return
+    document.title = 'Reset teacher password · ChalkPost'
     return () => { document.title = 'Sign in · ChalkPost' }
-  }, [step.kind])
+  }, [fromProfile, step.kind])
 
   function clear() {
     setErrors({})
@@ -109,16 +116,16 @@ export function TeacherPasswordRecovery({ client, onBack }: { client: Backend; o
     <>
       <CardHeader>
         <CardTitle>
-          <h1 id="sign-in-heading" ref={heading} tabIndex={-1}>
+          <Heading id={fromProfile ? 'profile-recovery-heading' : 'sign-in-heading'} ref={heading} tabIndex={-1}>
             {step.kind === 'complete' ? 'Password updated' : 'Reset teacher password'}
-          </h1>
+          </Heading>
         </CardTitle>
         <CardDescription>
           {step.kind === 'email'
-            ? 'Teachers can reset their password by email. Students should ask their teacher.'
+            ? (fromProfile ? 'Send a reset code to your login email.' : 'Teachers can reset their password by email. Students should ask their teacher.')
             : step.kind === 'code'
               ? 'If this email belongs to a teacher account, a recovery code will arrive shortly. Check your spam folder too.'
-              : 'Your new password is ready. Return to sign in.'}
+              : (fromProfile ? 'Use your new password the next time you sign in.' : 'Your new password is ready. Return to sign in.')}
         </CardDescription>
       </CardHeader>
       {step.kind !== 'complete' && (
@@ -130,6 +137,7 @@ export function TeacherPasswordRecovery({ client, onBack }: { client: Backend; o
                   <Field data-invalid={Boolean(errors.email)}>
                     <FieldLabel htmlFor="recovery-email">Teacher email address</FieldLabel>
                     <Input id="recovery-email" name="email" type="email" required autoComplete="username"
+                      defaultValue={accountEmail} readOnly={fromProfile}
                       autoCapitalize="none" spellCheck={false} placeholder="you@example.com"
                       aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? 'recovery-email-error' : undefined}
                       onChange={clear} />
@@ -167,7 +175,7 @@ export function TeacherPasswordRecovery({ client, onBack }: { client: Backend; o
             onClick={() => { clear(); setStep({ kind: 'email' }) }}>Request a new code</Button>
         )}
         <Button variant={step.kind === 'complete' ? 'default' : 'link'} className="w-full" type="button" disabled={busy} onClick={onBack}>
-          Back to sign in
+          {fromProfile ? (step.kind === 'complete' ? 'Done' : 'Cancel') : 'Back to sign in'}
         </Button>
       </CardFooter>
     </>

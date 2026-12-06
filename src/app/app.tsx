@@ -336,6 +336,7 @@ function Workspace({ client, userId, email }: { client: Backend; userId: string;
                   refresh={refresh}
                   userId={userId}
                   offlineData={overview}
+                  teacher={teacher}
                 />
               ) : (
                 (ready || disconnected && manualDraft) && scoped &&

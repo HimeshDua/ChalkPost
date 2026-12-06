@@ -2,6 +2,7 @@ import { toast as globalToast } from 'sonner'
 import { useWorkspaceToast } from '../../components/workspace-notifications'
 import { cn } from 'cn'
 import { ChangePassword } from './change-password'
+import { TeacherPasswordRecovery } from './teacher-password-recovery'
 import {
   Card,
   CardHeader,
@@ -20,7 +21,7 @@ import { Separator } from '../../components/ui/separator'
 import { collectFieldErrors, type FieldErrors } from '../../lib/field-errors'
 import { feedbackForAction } from '../../lib/haptics'
 import { accountLimits, profileUpdateSchema } from './validation'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { errorMessage, updateMyProfile } from '../../data/backend'
 import type { Backend } from '../../data/backend'
@@ -209,6 +210,7 @@ export function ProfilePage({
   refresh,
   userId,
   offlineData,
+  teacher,
 }: {
   client: Backend
   profile?: Profile
@@ -217,9 +219,13 @@ export function ProfilePage({
   refresh: () => Promise<boolean>
   userId?: string
   offlineData?: ClassroomData
+  teacher: boolean
 }) {
   const toast = useWorkspaceToast()
   const [signingOut, setSigningOut] = useState(false)
+  const [recovering, setRecovering] = useState(false)
+  const recoveryButton = useRef<HTMLButtonElement>(null)
+  const canRecover = teacher && Boolean(email) && import.meta.env.VITE_TEACHER_EMAIL_RECOVERY === 'true'
   const [signOutError, setSignOutError] = useState('')
   async function leave(origin: HTMLElement) {
     if (signingOut) return
@@ -263,6 +269,24 @@ export function ProfilePage({
               </dl>
               <Separator />
               <ChangePassword client={client} />
+              {canRecover && (
+                <>
+                  <Button ref={recoveryButton} type="button" variant="link"
+                    className="min-h-9 self-end px-0 max-sm:min-h-11"
+                    aria-expanded={recovering}
+                    aria-controls={recovering ? 'profile-recovery' : undefined}
+                    onClick={() => setRecovering(open => !open)}>
+                    Forgot password?
+                  </Button>
+                  {recovering && (
+                    <Card id="profile-recovery" aria-labelledby="profile-recovery-heading"
+                      size="sm" className="min-w-0 rounded-xl bg-muted">
+                      <TeacherPasswordRecovery client={client} accountEmail={email}
+                        onBack={() => { setRecovering(false); recoveryButton.current?.focus() }} />
+                    </Card>
+                  )}
+                </>
+              )}
               <Separator />
               <div className="people-account-session">
                 <h3>Current session</h3>
